@@ -5,7 +5,6 @@ import {
   ChevronDown,
   ChevronUp,
   Play,
-  ArrowUpRight,
   ListFilter,
 } from 'lucide-react';
 import type { NormalizedGame, Platform } from '../types/chess';
@@ -138,20 +137,20 @@ export const FrequentOpponentsPanel: React.FC<FrequentOpponentsPanelProps> = ({
       : `${playerUsername} con Negras`;
 
   return (
-    <section className="bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl overflow-hidden">
+    <section className="bg-paper border border-line rounded-xl overflow-hidden">
       {/* Header Strip */}
-      <div className="px-5 py-4 bg-[#151b19]/60 border-b border-[#f4d8cd]/12 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="px-5 py-4 bg-well border-b border-line flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <Users className="w-4 h-4 text-[#edb183]" />
-            <h3 className="text-lg font-display font-bold text-[#f4d8cd]">
+            <Users className="w-4 h-4 text-felt" />
+            <h3 className="text-lg font-display font-bold text-ink">
               Rivales frecuentes
             </h3>
-            <span className="text-xs font-mono tabular-nums text-[#edb183]">
+            <span className="text-xs font-mono tabular-nums text-felt">
               · {colorDescription}
             </span>
           </div>
-          <p className="text-xs text-[#f4d8cd]/65 mt-0.5 font-mono tabular-nums">
+          <p className="text-xs text-muted mt-0.5 font-mono tabular-nums">
             {summary.repeatOpponentsCount > 0
               ? `${summary.repeatOpponentsCount} rivales repetidos (2+ partidas, ${summary.totalRepeatGames} enfrentamientos) de ${summary.uniqueOpponentsCount.toLocaleString('es-ES')} oponentes`
               : `${summary.uniqueOpponentsCount.toLocaleString('es-ES')} oponentes únicos en esta muestra`}
@@ -159,14 +158,14 @@ export const FrequentOpponentsPanel: React.FC<FrequentOpponentsPanelProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 p-1 bg-[#151b19] rounded-lg border border-[#f4d8cd]/10">
+          <div className="flex items-center gap-1 p-1 bg-well rounded-lg border border-line">
             <button
               type="button"
               onClick={() => setColorFilter('all')}
               className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
                 colorFilter === 'all'
-                  ? 'bg-[#e75a7c] text-[#1c2321]'
-                  : 'text-[#f4d8cd]/70 hover:text-[#f4d8cd]'
+                  ? 'bg-felt text-white'
+                  : 'text-muted hover:text-ink'
               }`}
             >
               Todos
@@ -176,8 +175,8 @@ export const FrequentOpponentsPanel: React.FC<FrequentOpponentsPanelProps> = ({
               onClick={() => setColorFilter('white')}
               className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
                 colorFilter === 'white'
-                  ? 'bg-[#f4d8cd] text-[#1c2321]'
-                  : 'text-[#f4d8cd]/70 hover:text-[#f4d8cd]'
+                  ? 'bg-felt text-white'
+                  : 'text-muted hover:text-ink'
               }`}
             >
               {playerUsername} · Blancas
@@ -187,8 +186,8 @@ export const FrequentOpponentsPanel: React.FC<FrequentOpponentsPanelProps> = ({
               onClick={() => setColorFilter('black')}
               className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
                 colorFilter === 'black'
-                  ? 'bg-[#edb183] text-[#1c2321]'
-                  : 'text-[#f4d8cd]/70 hover:text-[#f4d8cd]'
+                  ? 'bg-felt text-white'
+                  : 'text-muted hover:text-ink'
               }`}
             >
               {playerUsername} · Negras
@@ -199,35 +198,35 @@ export const FrequentOpponentsPanel: React.FC<FrequentOpponentsPanelProps> = ({
 
       {/* Highlights Strip (Most Faced, Nemesis, Favorite) */}
       {(summary.mostFaced || summary.nemesis || summary.favorite) && (
-        <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#f4d8cd]/12 border-b border-[#f4d8cd]/12 bg-[#151b19]/35">
+        <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-line border-b border-line bg-well">
           <div className="p-4 flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="text-[11px] text-[#f4d8cd]/55">Rival más habitual</div>
+              <div className="text-xs text-muted">Rival más habitual</div>
               {summary.mostFaced ? (
                 <>
-                  <div className="text-sm font-semibold text-[#f4d8cd] truncate mt-0.5">
+                  <div className="text-sm font-semibold text-ink truncate mt-0.5">
                     {summary.mostFaced.opponentName}{' '}
                     {summary.mostFaced.lastOpponentRating > 0 && (
-                      <span className="font-mono text-xs font-normal text-[#f4d8cd]/55">
+                      <span className="font-mono text-xs font-normal text-muted">
                         ({summary.mostFaced.lastOpponentRating})
                       </span>
                     )}
                   </div>
-                  <div className="text-xs font-mono tabular-nums text-[#edb183] mt-0.5">
+                  <div className="text-xs font-mono tabular-nums text-felt mt-0.5">
                     {summary.mostFaced.games}× · {summary.mostFaced.wins}V-
-                    {summary.mostFaced.draws}E-{summary.mostFaced.losses}D (
+                    {summary.mostFaced.draws}T-{summary.mostFaced.losses}D (
                     {summary.mostFaced.scoreRate.toFixed(0)}%)
                   </div>
                 </>
               ) : (
-                <div className="text-xs text-[#f4d8cd]/50 mt-1">Sin datos suficientes</div>
+                <div className="text-xs text-muted mt-1">Sin datos suficientes</div>
               )}
             </div>
             {summary.mostFaced && isScoutableUsername(summary.mostFaced.opponentName) && (
               <button
                 type="button"
                 onClick={() => onScoutOpponent(summary.mostFaced!.opponentName, platform)}
-                className="px-2.5 py-1 text-[11px] font-semibold text-[#1c2321] bg-[#edb183] hover:bg-[#f4d8cd] rounded-md transition-colors whitespace-nowrap shrink-0"
+                className="px-2.5 py-1 text-xs font-semibold text-felt bg-felt/10 hover:bg-felt/20 rounded-md transition-colors whitespace-nowrap shrink-0"
               >
                 Analizar
               </button>
@@ -236,26 +235,26 @@ export const FrequentOpponentsPanel: React.FC<FrequentOpponentsPanelProps> = ({
 
           <div className="p-4 flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="text-[11px] text-[#f4d8cd]/55">
+              <div className="text-xs text-muted">
                 Némesis frecuente de {playerUsername}
               </div>
               {summary.nemesis ? (
                 <>
-                  <div className="text-sm font-semibold text-[#f4d8cd] truncate mt-0.5">
+                  <div className="text-sm font-semibold text-ink truncate mt-0.5">
                     {summary.nemesis.opponentName}{' '}
                     {summary.nemesis.lastOpponentRating > 0 && (
-                      <span className="font-mono text-xs font-normal text-[#f4d8cd]/55">
+                      <span className="font-mono text-xs font-normal text-muted">
                         ({summary.nemesis.lastOpponentRating})
                       </span>
                     )}
                   </div>
-                  <div className="text-xs font-mono tabular-nums text-[#f15152] mt-0.5">
+                  <div className="text-xs font-mono tabular-nums text-flag mt-0.5">
                     {summary.nemesis.scoreRate.toFixed(0)}% pts · {summary.nemesis.wins}V-
-                    {summary.nemesis.draws}E-{summary.nemesis.losses}D ({summary.nemesis.games} p.)
+                    {summary.nemesis.draws}T-{summary.nemesis.losses}D ({summary.nemesis.games} p.)
                   </div>
                 </>
               ) : (
-                <div className="text-xs text-[#f4d8cd]/50 mt-1">
+                <div className="text-xs text-muted mt-1">
                   Sin némesis repetida (&lt;50%) en esta muestra
                 </div>
               )}
@@ -264,7 +263,7 @@ export const FrequentOpponentsPanel: React.FC<FrequentOpponentsPanelProps> = ({
               <button
                 type="button"
                 onClick={() => onScoutOpponent(summary.nemesis!.opponentName, platform)}
-                className="px-2.5 py-1 text-[11px] font-semibold text-[#f4d8cd] bg-[#151b19] hover:bg-[#1c2321] border border-[#f4d8cd]/15 rounded-md transition-colors whitespace-nowrap shrink-0"
+                className="px-2.5 py-1 text-xs font-semibold text-ink bg-well hover:bg-line border border-line rounded-md transition-colors whitespace-nowrap shrink-0"
               >
                 Analizar
               </button>
@@ -273,26 +272,26 @@ export const FrequentOpponentsPanel: React.FC<FrequentOpponentsPanelProps> = ({
 
           <div className="p-4 flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="text-[11px] text-[#f4d8cd]/55">
+              <div className="text-xs text-muted">
                 Rival más favorable para {playerUsername}
               </div>
               {summary.favorite ? (
                 <>
-                  <div className="text-sm font-semibold text-[#f4d8cd] truncate mt-0.5">
+                  <div className="text-sm font-semibold text-ink truncate mt-0.5">
                     {summary.favorite.opponentName}{' '}
                     {summary.favorite.lastOpponentRating > 0 && (
-                      <span className="font-mono text-xs font-normal text-[#f4d8cd]/55">
+                      <span className="font-mono text-xs font-normal text-muted">
                         ({summary.favorite.lastOpponentRating})
                       </span>
                     )}
                   </div>
-                  <div className="text-xs font-mono tabular-nums text-[#edb183] mt-0.5">
+                  <div className="text-xs font-mono tabular-nums text-felt mt-0.5">
                     {summary.favorite.scoreRate.toFixed(0)}% pts · {summary.favorite.wins}V-
-                    {summary.favorite.draws}E-{summary.favorite.losses}D ({summary.favorite.games} p.)
+                    {summary.favorite.draws}T-{summary.favorite.losses}D ({summary.favorite.games} p.)
                   </div>
                 </>
               ) : (
-                <div className="text-xs text-[#f4d8cd]/50 mt-1">
+                <div className="text-xs text-muted mt-1">
                   Sin rivales repetidos &gt;50% en esta muestra
                 </div>
               )}
@@ -301,7 +300,7 @@ export const FrequentOpponentsPanel: React.FC<FrequentOpponentsPanelProps> = ({
               <button
                 type="button"
                 onClick={() => onScoutOpponent(summary.favorite!.opponentName, platform)}
-                className="px-2.5 py-1 text-[11px] font-semibold text-[#f4d8cd] bg-[#151b19] hover:bg-[#1c2321] border border-[#f4d8cd]/15 rounded-md transition-colors whitespace-nowrap shrink-0"
+                className="px-2.5 py-1 text-xs font-semibold text-ink bg-well hover:bg-line border border-line rounded-md transition-colors whitespace-nowrap shrink-0"
               >
                 Analizar
               </button>
@@ -311,17 +310,17 @@ export const FrequentOpponentsPanel: React.FC<FrequentOpponentsPanelProps> = ({
       )}
 
       {/* Filter & Sort Controls */}
-      <div className="px-4 sm:px-5 py-3 border-b border-[#f4d8cd]/10 flex flex-wrap items-center justify-between gap-3">
+      <div className="px-4 sm:px-5 py-3 border-b border-line flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2 max-w-full">
           {summary.repeatOpponentsCount > 0 && (
-            <div className="flex items-center gap-1 p-1 bg-[#151b19] rounded-lg border border-[#f4d8cd]/10 overflow-x-auto no-scrollbar max-w-full">
+            <div className="flex items-center gap-1 p-1 bg-well rounded-lg border border-line overflow-x-auto no-scrollbar max-w-full">
               <button
                 type="button"
                 onClick={() => setOnlyRepeat(true)}
-                className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap ${
+                className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
                   onlyRepeat
-                    ? 'bg-[#e75a7c] text-[#1c2321]'
-                    : 'text-[#f4d8cd]/70 hover:text-[#f4d8cd]'
+                    ? 'bg-felt text-white'
+                    : 'text-muted hover:text-ink'
                 }`}
               >
                 Repetidos 2+ ({summary.repeatOpponentsCount})
@@ -329,10 +328,10 @@ export const FrequentOpponentsPanel: React.FC<FrequentOpponentsPanelProps> = ({
               <button
                 type="button"
                 onClick={() => setOnlyRepeat(false)}
-                className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap ${
+                className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
                   !onlyRepeat
-                    ? 'bg-[#e75a7c] text-[#1c2321]'
-                    : 'text-[#f4d8cd]/70 hover:text-[#f4d8cd]'
+                    ? 'bg-felt text-white'
+                    : 'text-muted hover:text-ink'
                 }`}
               >
                 Todos ({summary.uniqueOpponentsCount})
@@ -344,7 +343,7 @@ export const FrequentOpponentsPanel: React.FC<FrequentOpponentsPanelProps> = ({
             value={sortMode}
             onChange={(e) => setSortMode(e.target.value as SortMode)}
             aria-label="Ordenar rivales"
-            className="px-2.5 py-1.5 text-xs bg-[#151b19] border border-[#f4d8cd]/15 rounded-lg text-[#f4d8cd] focus:outline-none focus:border-[#e75a7c]"
+            className="px-2.5 py-1.5 text-xs bg-well border border-line rounded-lg text-ink focus:outline-none focus:border-felt"
           >
             <option value="games">Más partidas</option>
             <option value="nemesis">Peor balance (némesis)</option>
@@ -354,20 +353,20 @@ export const FrequentOpponentsPanel: React.FC<FrequentOpponentsPanelProps> = ({
         </div>
 
         <div className="relative w-full sm:w-64">
-          <Search className="w-3.5 h-3.5 text-[#f4d8cd]/45 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
             placeholder="Buscar rival..."
-            className="w-full pl-8 pr-3 py-1.5 text-xs bg-[#151b19] border border-[#f4d8cd]/15 rounded-lg text-[#f4d8cd] placeholder:text-[#f4d8cd]/40 focus:outline-none focus:border-[#e75a7c]"
+            className="w-full pl-8 pr-3 py-1.5 text-xs bg-well border border-line rounded-lg text-ink placeholder:text-muted focus:outline-none focus:border-felt"
           />
         </div>
       </div>
 
       {/* Opponents List */}
       {filteredList.length === 0 ? (
-        <div className="py-10 px-5 text-center text-xs text-[#f4d8cd]/55">
+        <div className="py-10 px-5 text-center text-xs text-muted">
           No hay rivales que coincidan con los filtros actuales.
         </div>
       ) : (
@@ -375,17 +374,17 @@ export const FrequentOpponentsPanel: React.FC<FrequentOpponentsPanelProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#f4d8cd]/12 text-[11px] font-medium text-[#f4d8cd]/60">
+                <tr className="border-b border-line text-xs font-medium text-muted">
                   <th className="pb-2.5 pr-3">Rival</th>
                   <th className="pb-2.5 px-3 text-right">Elo</th>
                   <th className="pb-2.5 px-3 text-right">Partidas</th>
                   <th className="pb-2.5 px-3 text-center w-[176px]">
-                    V · E · D ({playerUsername})
+                    V · T · D ({playerUsername})
                   </th>
                   <th className="pb-2.5 pl-3 text-right">Acciones</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#f4d8cd]/10 text-xs">
+              <tbody className="divide-y divide-line text-xs">
                 {visibleRows.map((opp) => {
                   const pct = computeDisplayPercentages(opp.wins, opp.draws, opp.losses);
                   const isExpanded = expandedKey === opp.key;
@@ -398,21 +397,21 @@ export const FrequentOpponentsPanel: React.FC<FrequentOpponentsPanelProps> = ({
                           setExpandedKey((prev) => (prev === opp.key ? null : opp.key))
                         }
                         className={`cursor-pointer transition-colors ${
-                          isExpanded ? 'bg-[#151b19]/70' : 'hover:bg-[#151b19]/45'
+                          isExpanded ? 'bg-well' : 'hover:bg-well'
                         }`}
                       >
                         <td className="py-3 pr-3 min-w-[200px]">
                           <div className="flex items-center gap-1.5">
-                            <span className="text-sm font-semibold text-[#f4d8cd]">
+                            <span className="text-sm font-semibold text-ink">
                               {opp.opponentName}
                             </span>
                             {isExpanded ? (
-                              <ChevronUp className="w-3.5 h-3.5 text-[#edb183]" />
+                              <ChevronUp className="w-3.5 h-3.5 text-felt" />
                             ) : (
-                              <ChevronDown className="w-3.5 h-3.5 text-[#f4d8cd]/40" />
+                              <ChevronDown className="w-3.5 h-3.5 text-muted" />
                             )}
                           </div>
-                          <div className="text-[11px] text-[#f4d8cd]/55 mt-0.5 truncate max-w-[340px]">
+                          <div className="text-xs text-muted mt-0.5 truncate max-w-[340px]">
                             {opp.topOpening
                               ? `${opp.topOpening.eco} ${opp.topOpening.name}`
                               : 'Sin apertura'}
@@ -421,16 +420,16 @@ export const FrequentOpponentsPanel: React.FC<FrequentOpponentsPanelProps> = ({
                           </div>
                         </td>
 
-                        <td className="py-3 px-3 text-right font-mono tabular-nums text-[#f4d8cd]/80 whitespace-nowrap">
+                        <td className="py-3 px-3 text-right font-mono tabular-nums text-ink whitespace-nowrap">
                           {opp.lastOpponentRating > 0 ? opp.lastOpponentRating : '—'}
                         </td>
 
                         <td className="py-3 px-3 text-right whitespace-nowrap">
-                          <div className="font-mono font-semibold tabular-nums text-[#f4d8cd]">
+                          <div className="font-mono font-semibold tabular-nums text-ink">
                             {opp.games}×
                           </div>
                           {colorFilter === 'all' && (
-                            <div className="text-[10px] font-mono tabular-nums text-[#f4d8cd]/50">
+                            <div className="text-xs font-mono tabular-nums text-muted">
                               {opp.whiteGames}B / {opp.blackGames}N
                             </div>
                           )}
@@ -438,31 +437,31 @@ export const FrequentOpponentsPanel: React.FC<FrequentOpponentsPanelProps> = ({
 
                         <td className="py-3 px-3 w-[176px]">
                           <div
-                            className="h-6 w-full min-w-[144px] rounded-[4px] overflow-hidden flex bg-[#09090b] border border-[#f4d8cd]/25 font-mono text-[11px] font-bold tabular-nums select-none"
+                            className="h-6 w-full min-w-[144px] rounded-[4px] overflow-hidden flex bg-well border border-line font-mono text-xs font-bold tabular-nums select-none"
                             title={`${playerUsername}: ${opp.wins} victorias, ${opp.draws} tablas, ${opp.losses} derrotas (${opp.scoreRate.toFixed(1)}% pts)`}
                           >
                             {opp.wins > 0 && (
                               <div
                                 style={{ width: `${pct.w}%` }}
-                                className="h-full bg-white text-[#09090b] flex items-center justify-center px-1"
+                                className="h-full bg-win text-white flex items-center justify-center px-1"
                               >
-                                {pct.w >= 15 ? `${pct.w}%` : ''}
+                                {pct.w >= 22 ? `${pct.w}%` : ''}
                               </div>
                             )}
                             {opp.draws > 0 && (
                               <div
                                 style={{ width: `${pct.d}%` }}
-                                className="h-full bg-[#737373] text-white flex items-center justify-center px-1 border-x border-[#09090b]/35"
+                                className="h-full bg-draw text-white flex items-center justify-center px-1 border-x border-paper"
                               >
-                                {pct.d >= 15 ? `${pct.d}%` : ''}
+                                {pct.d >= 22 ? `${pct.d}%` : ''}
                               </div>
                             )}
                             {opp.losses > 0 && (
                               <div
                                 style={{ width: `${pct.l}%` }}
-                                className="h-full bg-[#09090b] text-white flex items-center justify-center px-1"
+                                className="h-full bg-loss text-white flex items-center justify-center px-1"
                               >
-                                {pct.l >= 15 ? `${pct.l}%` : ''}
+                                {pct.l >= 22 ? `${pct.l}%` : ''}
                               </div>
                             )}
                           </div>
@@ -477,7 +476,7 @@ export const FrequentOpponentsPanel: React.FC<FrequentOpponentsPanelProps> = ({
                                 onFilterGamesByOpponent(opp.opponentName);
                               }}
                               title={`Ver partidas contra ${opp.opponentName}`}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-[#f4d8cd] bg-[#151b19] hover:bg-[#1c2321] border border-[#f4d8cd]/15 rounded-md transition-colors"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-ink bg-well hover:bg-line border border-line rounded-md transition-colors"
                             >
                               <ListFilter className="w-3 h-3" />
                               Partidas
@@ -490,10 +489,9 @@ export const FrequentOpponentsPanel: React.FC<FrequentOpponentsPanelProps> = ({
                                   onScoutOpponent(opp.opponentName, platform);
                                 }}
                                 title={`Abrir informe completo de ${opp.opponentName}`}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#1c2321] bg-[#e75a7c] hover:bg-[#f4d8cd] rounded-md transition-colors"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-felt bg-felt/10 hover:bg-felt/20 rounded-md transition-colors"
                               >
                                 Analizar
-                                <ArrowUpRight className="w-3 h-3" />
                               </button>
                             )}
                           </div>
@@ -501,24 +499,24 @@ export const FrequentOpponentsPanel: React.FC<FrequentOpponentsPanelProps> = ({
                       </tr>
 
                       {isExpanded && (
-                        <tr className="bg-[#151b19]/85">
+                        <tr className="bg-well">
                           <td colSpan={5} className="px-4 py-3">
-                            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-[#f4d8cd]/10 text-[11px] text-[#f4d8cd]/70">
+                            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-line text-xs text-muted">
                               <span>
                                 Cara a cara de{' '}
-                                <strong className="text-[#f4d8cd]">{playerUsername}</strong> vs{' '}
-                                <strong className="text-[#edb183]">{opp.opponentName}</strong>:{' '}
+                                <strong className="text-ink">{playerUsername}</strong> vs{' '}
+                                <strong className="text-felt">{opp.opponentName}</strong>:{' '}
                                 <span className="font-mono">
-                                  {opp.wins}V · {opp.draws}E · {opp.losses}D
+                                  {opp.wins}V · {opp.draws}T · {opp.losses}D
                                 </span>{' '}
                                 ({opp.scoreRate.toFixed(1)}% efectividad)
                               </span>
-                              <span className="font-mono text-[#f4d8cd]/55">
+                              <span className="font-mono text-muted">
                                 {opp.whiteGames > 0 &&
-                                  `Con Blancas: ${opp.whiteWins}V-${opp.whiteDraws}E-${opp.whiteLosses}D`}
+                                  `Con Blancas: ${opp.whiteWins}V-${opp.whiteDraws}T-${opp.whiteLosses}D`}
                                 {opp.whiteGames > 0 && opp.blackGames > 0 ? ' · ' : ''}
                                 {opp.blackGames > 0 &&
-                                  `Con Negras: ${opp.blackWins}V-${opp.blackDraws}E-${opp.blackLosses}D`}
+                                  `Con Negras: ${opp.blackWins}V-${opp.blackDraws}T-${opp.blackLosses}D`}
                               </span>
                             </div>
 
@@ -526,16 +524,16 @@ export const FrequentOpponentsPanel: React.FC<FrequentOpponentsPanelProps> = ({
                               {opp.recentGames.map((g) => (
                                 <div
                                   key={g.id}
-                                  className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-[#232b29]/75 border border-[#f4d8cd]/8 text-xs"
+                                  className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-paper border border-line text-xs"
                                 >
                                   <div className="flex flex-wrap items-center gap-2 min-w-0">
                                     <span
                                       className={`font-semibold w-14 shrink-0 ${
                                         g.result === 'win'
-                                          ? 'text-[#edb183]'
+                                          ? 'text-felt'
                                           : g.result === 'loss'
-                                          ? 'text-[#f15152]'
-                                          : 'text-[#f4d8cd]/75'
+                                          ? 'text-flag'
+                                          : 'text-muted'
                                       }`}
                                     >
                                       {g.result === 'win'
@@ -544,19 +542,19 @@ export const FrequentOpponentsPanel: React.FC<FrequentOpponentsPanelProps> = ({
                                         ? 'Derrota'
                                         : 'Tablas'}
                                     </span>
-                                    <span className="text-[#f4d8cd]/70 shrink-0">
+                                    <span className="text-muted shrink-0">
                                       {g.playerColor === 'white'
                                         ? `${playerUsername}: Blancas`
                                         : `${playerUsername}: Negras`}
                                     </span>
-                                    <span className="text-[#f4d8cd]/40">·</span>
-                                    <span className="text-[#f4d8cd]/85 truncate max-w-[260px]">
-                                      <span className="font-mono text-[#edb183] mr-1">
+                                    <span className="text-muted">·</span>
+                                    <span className="text-ink truncate max-w-[260px]">
+                                      <span className="font-mono text-felt mr-1">
                                         {g.eco}
                                       </span>
                                       {translateOpeningName(g.openingName)}
                                     </span>
-                                    <span className="text-[#f4d8cd]/45 font-mono text-[11px] shrink-0">
+                                    <span className="text-muted font-mono text-xs shrink-0">
                                       {formatShortDate(g.endTime)}
                                     </span>
                                   </div>
@@ -564,10 +562,10 @@ export const FrequentOpponentsPanel: React.FC<FrequentOpponentsPanelProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => onWatchGame(g)}
-                                    className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-[#1c2321] bg-[#edb183] hover:bg-[#f4d8cd] rounded transition-colors shrink-0"
+                                    className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold text-felt bg-felt/10 hover:bg-felt/20 rounded transition-colors shrink-0"
                                   >
                                     <Play className="w-3 h-3" />
-                                    Estudio
+                                    Ver en tablero
                                   </button>
                                 </div>
                               ))}
@@ -583,14 +581,14 @@ export const FrequentOpponentsPanel: React.FC<FrequentOpponentsPanelProps> = ({
           </div>
 
           {filteredList.length > 8 && (
-            <div className="mt-4 pt-3 border-t border-[#f4d8cd]/10 flex items-center justify-between text-xs">
-              <span className="text-[#f4d8cd]/55 font-mono tabular-nums">
+            <div className="mt-4 pt-3 border-t border-line flex items-center justify-between text-xs">
+              <span className="text-muted font-mono tabular-nums">
                 Mostrando {visibleRows.length} de {filteredList.length} rivales
               </span>
               <button
                 type="button"
                 onClick={() => setShowAllRows((v) => !v)}
-                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-[#f4d8cd] bg-[#151b19] hover:bg-[#1c2321] border border-[#f4d8cd]/15 rounded-lg transition-colors"
+                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-ink bg-well hover:bg-line border border-line rounded-lg transition-colors"
               >
                 {showAllRows ? (
                   <>

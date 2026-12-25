@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Chess } from 'chess.js';
 import {
   ArrowRight,
-  ArrowUpRight,
   CheckCircle2,
   Eye,
   Flame,
@@ -117,7 +116,9 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
 
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
   const [colorFilter, setColorFilter] = useState<ColorFilter>('all');
-  const [currentIndex, setCurrentIndex] = useState<number>(0);
+  // Se sigue el ejercicio por id: la lista crece mientras se buscan errores y un índice
+  // cambiaría la posición en mitad de la resolución.
+  const [activeId, setActiveId] = useState<string | null>(null);
 
   const [resultsById, setResultsById] = useState<
     Record<string, 'solved_clean' | 'solved_hint' | 'revealed'>
@@ -149,11 +150,20 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
     });
   }, [allPuzzles, categoryFilter, colorFilter]);
 
-  const safeIndex = Math.min(currentIndex, Math.max(0, filteredPuzzles.length - 1));
+  const safeIndex = Math.max(
+    0,
+    filteredPuzzles.findIndex((p) => p.id === activeId)
+  );
   const activePuzzle: QuizPuzzle | null = filteredPuzzles[safeIndex] || null;
 
+  const goToPuzzle = (index: number) => setActiveId(filteredPuzzles[index]?.id ?? null);
+
   useEffect(() => {
-    setCurrentIndex(0);
+    if (activePuzzle) setActiveId(activePuzzle.id);
+  }, [activePuzzle?.id]);
+
+  useEffect(() => {
+    setActiveId(null);
   }, [categoryFilter, colorFilter, profile.username]);
 
   useEffect(() => {
@@ -244,17 +254,13 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
   };
 
   const handleNext = () => {
-    if (safeIndex + 1 < filteredPuzzles.length) {
-      setCurrentIndex(safeIndex + 1);
-    } else {
-      setCurrentIndex(0);
-    }
+    goToPuzzle(safeIndex + 1 < filteredPuzzles.length ? safeIndex + 1 : 0);
   };
 
   const handleResetQuiz = () => {
     setResultsById({});
     setCurrentStreak(0);
-    setCurrentIndex(0);
+    goToPuzzle(0);
     if (activePuzzle) {
       setBoardFen(activePuzzle.fen);
       setBoardLastMove(
@@ -276,40 +282,39 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
   return (
     <div className="flex flex-col gap-6">
       {/* Top Quiz Header & Filters */}
-      <section className="bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-4 sm:p-5 flex flex-col gap-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3 border-b border-[#f4d8cd]/12">
+      <section className="bg-paper border border-line rounded-xl p-4 sm:p-5 flex flex-col gap-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3 border-b border-line">
           <div>
             <div className="flex items-center gap-2">
-              <Swords className="w-4 h-4 text-[#e75a7c]" />
-              <h2 className="text-lg font-display font-bold text-[#f4d8cd]">
-                Quiz pre-partida vs. {profile.username}: Acierta la refutación
+              <Swords className="w-4 h-4 text-felt" />
+              <h2 className="text-lg font-display font-bold text-ink">
+                Encuentra la mejor respuesta contra {profile.username}
               </h2>
             </div>
-            <p className="text-xs text-[#f4d8cd]/65 mt-0.5">
-              Entrena sobre el tablero cómo castigar los gambitos, trampas, debilidades y errores
-              reales de {profile.username} antes de jugar.
+            <p className="text-xs text-muted mt-0.5">
+              Posiciones sacadas de sus gambitos, aperturas débiles y errores reales.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 text-xs font-mono tabular-nums">
-            <div className="px-3 py-1.5 rounded-lg bg-[#151b19] border border-[#f4d8cd]/12 flex items-center gap-1.5">
-              <Trophy className="w-3.5 h-3.5 text-[#edb183]" />
-              <span className="text-[#f4d8cd]">
+          <div className="flex items-center gap-3 text-xs font-mono tabular-nums whitespace-nowrap shrink-0">
+            <div className="px-3 py-1.5 rounded-lg bg-well border border-line flex items-center gap-1.5">
+              <Trophy className="w-3.5 h-3.5 text-felt" />
+              <span className="text-ink">
                 {solvedCount}/{Math.max(completedCount, filteredPuzzles.length)}
               </span>
-              <span className="text-[#f4d8cd]/55">aciertos</span>
+              <span className="text-muted">aciertos</span>
             </div>
-            <div className="px-3 py-1.5 rounded-lg bg-[#151b19] border border-[#f4d8cd]/12 flex items-center gap-1.5">
-              <Flame className="w-3.5 h-3.5 text-[#e75a7c]" />
-              <span className="text-[#f4d8cd]">{currentStreak}</span>
-              <span className="text-[#f4d8cd]/55">racha (máx {bestStreak})</span>
+            <div className="px-3 py-1.5 rounded-lg bg-well border border-line flex items-center gap-1.5">
+              <Flame className="w-3.5 h-3.5 text-felt" />
+              <span className="text-ink">{currentStreak}</span>
+              <span className="text-muted">racha (máx {bestStreak})</span>
             </div>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 max-w-full">
-            <div className="flex items-center gap-1 p-1 bg-[#151b19] rounded-lg border border-[#f4d8cd]/10 overflow-x-auto no-scrollbar max-w-full">
+            <div className="flex items-center gap-1 p-1 bg-well rounded-lg border border-line overflow-x-auto no-scrollbar max-w-full">
               {(
                 [
                   { id: 'all', label: `Todos (${allPuzzles.length})` },
@@ -324,8 +329,8 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
                   onClick={() => setCategoryFilter(cat.id)}
                   className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
                     categoryFilter === cat.id
-                      ? 'bg-[#e75a7c] text-[#1c2321]'
-                      : 'text-[#f4d8cd]/70 hover:text-[#f4d8cd]'
+                      ? 'bg-felt text-white'
+                      : 'text-muted hover:text-ink'
                   }`}
                 >
                   {cat.label}
@@ -333,7 +338,7 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
               ))}
             </div>
 
-            <div className="flex items-center gap-1 p-1 bg-[#151b19] rounded-lg border border-[#f4d8cd]/10 overflow-x-auto no-scrollbar max-w-full">
+            <div className="flex items-center gap-1 p-1 bg-well rounded-lg border border-line overflow-x-auto no-scrollbar max-w-full">
               {(
                 [
                   { id: 'all', label: 'Ambos colores' },
@@ -347,8 +352,8 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
                   onClick={() => setColorFilter(col.id)}
                   className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
                     colorFilter === col.id
-                      ? 'bg-[#edb183] text-[#1c2321]'
-                      : 'text-[#f4d8cd]/70 hover:text-[#f4d8cd]'
+                      ? 'bg-felt text-white'
+                      : 'text-muted hover:text-ink'
                   }`}
                 >
                   {col.label}
@@ -359,7 +364,7 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
 
           <div className="flex items-center gap-2">
             {scanningBlunders && (
-              <span className="inline-flex items-center gap-1.5 text-[11px] text-[#edb183] font-mono">
+              <span className="inline-flex items-center gap-1.5 text-xs text-felt font-mono">
                 <RotateCw className="w-3 h-3 animate-spin" />
                 Buscando errores reales...
               </span>
@@ -367,7 +372,7 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
             <button
               type="button"
               onClick={handleResetQuiz}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#f4d8cd] bg-[#151b19] hover:bg-[#1c2321] border border-[#f4d8cd]/15 rounded-lg transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-ink bg-well hover:bg-line border border-line rounded-lg transition-colors whitespace-nowrap"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Reiniciar sesión
@@ -377,20 +382,20 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
       </section>
 
       {!activePuzzle ? (
-        <section className="bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-10 text-center flex flex-col items-center gap-3">
+        <section className="bg-paper border border-line rounded-xl p-10 text-center flex flex-col items-center gap-3">
           {scanningBlunders ? (
             <>
-              <RotateCw className="w-6 h-6 text-[#edb183] animate-spin" />
-              <p className="text-sm text-[#f4d8cd]">
+              <RotateCw className="w-6 h-6 text-felt animate-spin" />
+              <p className="text-sm text-ink">
                 Extrayendo ejercicios tácticos de las partidas de {profile.username}...
               </p>
             </>
           ) : (
             <>
-              <HelpCircle className="w-7 h-7 text-[#f4d8cd]/50" />
-              <p className="text-sm text-[#f4d8cd]">
+              <HelpCircle className="w-7 h-7 text-muted" />
+              <p className="text-sm text-ink">
                 No hay ejercicios disponibles en este filtro. Prueba seleccionar{' '}
-                <strong className="text-[#edb183]">Todos</strong> o ambos colores.
+                <strong className="text-felt">Todos</strong> o ambos colores.
               </p>
             </>
           )}
@@ -398,14 +403,14 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left: Interactive Quiz Chessboard */}
-          <div className="lg:col-span-5 bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-4 sm:p-5 flex flex-col gap-3">
-            <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#151b19] border border-[#f4d8cd]/10 text-xs">
-              <span className="font-semibold text-[#f4d8cd]">
+          <div className="lg:col-span-5 bg-paper border border-line rounded-xl p-4 sm:p-5 flex flex-col gap-3">
+            <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-well border border-line text-xs">
+              <span className="font-semibold text-ink">
                 {profile.username} ·{' '}
                 {activePuzzle.userColor === 'white' ? 'Negras' : 'Blancas'}
               </span>
               {activePuzzle.rivalLastMove && (
-                <span className="font-mono text-[#edb183]">
+                <span className="font-mono text-felt">
                   Última jugada: {activePuzzle.rivalLastMove.san}
                 </span>
               )}
@@ -420,11 +425,11 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
               onMoveAttempt={handleMoveAttempt}
             />
 
-            <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#151b19] border border-[#f4d8cd]/10 text-xs">
-              <span className="font-semibold text-[#f4d8cd]">
+            <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-well border border-line text-xs">
+              <span className="font-semibold text-ink">
                 Tú · {activePuzzle.userColor === 'white' ? 'Blancas' : 'Negras'}
               </span>
-              <span className="text-[#f4d8cd]/60">
+              <span className="text-muted">
                 {status === 'playing' || status === 'wrong'
                   ? 'Mueve una pieza para responder'
                   : 'Ejercicio completado'}
@@ -433,32 +438,32 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
           </div>
 
           {/* Right: Exercise Prompt, Hint, Feedback & Deck Navigation */}
-          <div className="lg:col-span-7 bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-4 sm:p-5 flex flex-col gap-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#f4d8cd]/12">
+          <div className="lg:col-span-7 bg-paper border border-line rounded-xl p-4 sm:p-5 flex flex-col gap-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-line">
               <div className="flex items-center gap-2 text-xs">
-                <span className="font-mono text-[#e75a7c] font-semibold">
+                <span className="font-mono text-felt font-semibold">
                   {activePuzzle.categoryLabel}
                 </span>
-                <span aria-hidden="true" className="text-[#f4d8cd]/35">
+                <span aria-hidden="true" className="text-muted">
                   ·
                 </span>
-                <span className="font-mono text-[#edb183]">{activePuzzle.eco}</span>
+                <span className="font-mono text-felt">{activePuzzle.eco}</span>
               </div>
-              <span className="text-xs font-mono tabular-nums text-[#f4d8cd]/65">
+              <span className="text-xs font-mono tabular-nums text-muted">
                 Ejercicio {safeIndex + 1} de {filteredPuzzles.length}
               </span>
             </div>
 
             <div>
-              <h3 className="text-lg font-display font-bold text-[#f4d8cd]">
+              <h3 className="text-lg font-display font-bold text-ink">
                 {activePuzzle.title}
               </h3>
-              <p className="mt-2 text-sm text-[#f4d8cd]/80 leading-relaxed">
+              <p className="mt-2 text-sm text-ink leading-relaxed">
                 {activePuzzle.prompt}
               </p>
 
               {activePuzzle.setupMoves.length > 0 && (
-                <div className="mt-3 px-3 py-2 rounded-lg bg-[#151b19] border border-[#f4d8cd]/10 text-xs font-mono text-[#f4d8cd]/70 overflow-x-auto whitespace-nowrap">
+                <div className="mt-3 px-3 py-2 rounded-lg bg-well border border-line text-xs font-mono text-muted overflow-x-auto whitespace-nowrap">
                   {activePuzzle.setupMoves
                     .slice(-10)
                     .join(' ')}
@@ -468,13 +473,13 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
 
             {/* Feedback States */}
             {status === 'wrong' && (
-              <div className="p-4 rounded-xl bg-[#f15152]/12 border border-[#f15152]/40 flex items-start gap-3">
-                <XCircle className="w-5 h-5 text-[#f15152] shrink-0 mt-0.5" />
-                <div className="text-xs text-[#f4d8cd]">
-                  <div className="font-semibold text-[#f15152]">
+              <div className="p-4 rounded-xl bg-flag/12 border border-flag/40 flex items-start gap-3">
+                <XCircle className="w-5 h-5 text-flag shrink-0 mt-0.5" />
+                <div className="text-xs text-ink">
+                  <div className="font-semibold text-flag">
                     {wrongSan} no es la refutación óptima.
                   </div>
-                  <p className="mt-1 text-[#f4d8cd]/80">
+                  <p className="mt-1 text-ink">
                     Vuelve a intentarlo directamente sobre el tablero, o pide una pista.
                   </p>
                 </div>
@@ -482,8 +487,8 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
             )}
 
             {showHint && status !== 'solved' && status !== 'revealed' && (
-              <div className="p-3.5 rounded-xl bg-[#151b19] border border-[#edb183]/40 flex items-start gap-2.5 text-xs text-[#f4d8cd]">
-                <Lightbulb className="w-4 h-4 text-[#edb183] shrink-0 mt-0.5" />
+              <div className="p-3.5 rounded-xl bg-well border border-felt/40 flex items-start gap-2.5 text-xs text-ink">
+                <Lightbulb className="w-4 h-4 text-felt shrink-0 mt-0.5" />
                 <span>{activePuzzle.hint}</span>
               </div>
             )}
@@ -492,23 +497,23 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
               <div
                 className={`p-4 rounded-xl border flex flex-col gap-3 ${
                   status === 'solved'
-                    ? 'bg-[#edb183]/12 border-[#edb183]/45'
-                    : 'bg-[#151b19] border-[#f4d8cd]/20'
+                    ? 'bg-felt/12 border-felt/45'
+                    : 'bg-well border-line'
                 }`}
               >
                 <div className="flex items-start gap-3">
                   <CheckCircle2
                     className={`w-5 h-5 shrink-0 mt-0.5 ${
-                      status === 'solved' ? 'text-[#edb183]' : 'text-[#e75a7c]'
+                      status === 'solved' ? 'text-felt' : 'text-felt'
                     }`}
                   />
                   <div>
-                    <div className="text-sm font-semibold text-[#f4d8cd]">
+                    <div className="text-sm font-semibold text-ink">
                       {status === 'solved'
                         ? `¡Correcto! Jugada clave: ${activePuzzle.bestMove.san}`
                         : `Solución recomendada: ${activePuzzle.bestMove.san}`}
                     </div>
-                    <p className="mt-1 text-xs text-[#f4d8cd]/80 leading-relaxed">
+                    <p className="mt-1 text-xs text-ink leading-relaxed">
                       {activePuzzle.explanation}
                     </p>
                   </div>
@@ -518,7 +523,7 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
                   <button
                     type="button"
                     onClick={handleNext}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#1c2321] bg-[#edb183] hover:bg-[#f4d8cd] rounded-lg transition-colors whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-felt hover:bg-felt-dark rounded-lg transition-colors whitespace-nowrap"
                   >
                     {safeIndex + 1 < filteredPuzzles.length
                       ? 'Siguiente ejercicio'
@@ -535,17 +540,16 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
                           activePuzzle.sourcePly || 0
                         )
                       }
-                      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#f4d8cd] bg-[#151b19] hover:bg-[#1c2321] border border-[#f4d8cd]/15 rounded-lg transition-colors whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-ink bg-well hover:bg-line border border-line rounded-lg transition-colors whitespace-nowrap"
                     >
                       Ver partida real en Estudio
-                      <ArrowUpRight className="w-3.5 h-3.5" />
                     </button>
                   )}
 
                   <button
                     type="button"
                     onClick={onPlayTwin}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#e75a7c] hover:text-[#f4d8cd] transition-colors whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-felt hover:text-ink transition-colors whitespace-nowrap"
                   >
                     Practicar vs. Gemelo
                   </button>
@@ -554,7 +558,7 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
             )}
 
             {/* Action Controls */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#f4d8cd]/12">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-line">
               <div className="flex items-center gap-2">
                 {(status === 'playing' || status === 'wrong') && (
                   <>
@@ -562,17 +566,17 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
                       type="button"
                       onClick={() => setShowHint(true)}
                       disabled={showHint}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#f4d8cd] bg-[#151b19] hover:bg-[#1c2321] border border-[#f4d8cd]/15 rounded-lg disabled:opacity-45 transition-colors whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-ink bg-well hover:bg-line border border-line rounded-lg disabled:opacity-45 transition-colors whitespace-nowrap"
                     >
-                      <Lightbulb className="w-3.5 h-3.5 text-[#edb183]" />
+                      <Lightbulb className="w-3.5 h-3.5 text-felt" />
                       Pista
                     </button>
                     <button
                       type="button"
                       onClick={handleRevealSolution}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#f4d8cd] bg-[#151b19] hover:bg-[#1c2321] border border-[#f4d8cd]/15 rounded-lg transition-colors whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-ink bg-well hover:bg-line border border-line rounded-lg transition-colors whitespace-nowrap"
                     >
-                      <Eye className="w-3.5 h-3.5 text-[#e75a7c]" />
+                      <Eye className="w-3.5 h-3.5 text-felt" />
                       Ver solución
                     </button>
                   </>
@@ -583,8 +587,8 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
                 <button
                   type="button"
                   disabled={safeIndex === 0}
-                  onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
-                  className="px-3 py-1.5 text-xs font-medium text-[#f4d8cd] bg-[#151b19] hover:bg-[#1c2321] border border-[#f4d8cd]/15 rounded-lg disabled:opacity-40 transition-colors"
+                  onClick={() => goToPuzzle(safeIndex - 1)}
+                  className="px-3 py-1.5 text-xs font-medium text-ink bg-well hover:bg-line border border-line rounded-lg disabled:opacity-40 transition-colors"
                 >
                   Anterior
                 </button>
@@ -592,7 +596,7 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
                   type="button"
                   disabled={filteredPuzzles.length <= 1}
                   onClick={handleNext}
-                  className="px-3 py-1.5 text-xs font-medium text-[#f4d8cd] bg-[#151b19] hover:bg-[#1c2321] border border-[#f4d8cd]/15 rounded-lg disabled:opacity-40 transition-colors"
+                  className="px-3 py-1.5 text-xs font-medium text-ink bg-well hover:bg-line border border-line rounded-lg disabled:opacity-40 transition-colors"
                 >
                   Saltar
                 </button>
@@ -608,16 +612,16 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
                   <button
                     key={p.id}
                     type="button"
-                    onClick={() => setCurrentIndex(idx)}
+                    onClick={() => goToPuzzle(idx)}
                     title={p.title}
                     className={`w-7 h-7 rounded-md text-xs font-mono font-semibold transition-colors ${
                       isCurrent
-                        ? 'bg-[#e75a7c] text-[#1c2321]'
+                        ? 'bg-felt text-white'
                         : res === 'solved_clean' || res === 'solved_hint'
-                        ? 'bg-[#edb183]/25 text-[#edb183] border border-[#edb183]/45'
+                        ? 'bg-felt/25 text-felt border border-felt/45'
                         : res === 'revealed'
-                        ? 'bg-[#151b19] text-[#f4d8cd]/50 border border-[#f4d8cd]/15'
-                        : 'bg-[#151b19] text-[#f4d8cd]/75 border border-[#f4d8cd]/12 hover:border-[#f4d8cd]/35'
+                        ? 'bg-well text-muted border border-line'
+                        : 'bg-well text-muted border border-line hover:border-line'
                     }`}
                   >
                     {idx + 1}

@@ -433,7 +433,9 @@ export function detectGambitsAndTraps(
 
     // Fallback: catch named gambits from opening header if not already matched
     if (!matchedWhite && !matchedBlack && /gambit|trap|trampa/i.test(game.openingName)) {
-      const translated = translateOpeningName(game.openingName).split(':')[0].split(',')[0].trim();
+      const segments = translateOpeningName(game.openingName).split(/[:,]/).map((s) => s.trim());
+      // El gambito suele ir en la variante ("Defensa Francesa: Gambito Diemer-Duhm").
+      const translated = segments.find((s) => /gambit|trap|trampa/i.test(s)) ?? segments[0];
       const inferredKind: GambitKind = /trap|trampa/i.test(game.openingName) ? 'Trampa' : 'Gambito';
       const inferredInitiator: 'white' | 'black' =
         /countergambit|contragambito|englund|budapest|albin|stafford|benko|latvian|let[oó]n|elephant|elefante|traxler|rousseau|blackburne/i.test(

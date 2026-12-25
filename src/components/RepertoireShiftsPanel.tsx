@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowUpRight, Sparkles, TrendingDown, TrendingUp } from 'lucide-react';
+import { Sparkles, TrendingDown, TrendingUp } from 'lucide-react';
 import type { NormalizedGame, OpeningSummary } from '../types/chess';
 import type { ParsedGameData } from '../utils/chessAnalytics';
 import {
@@ -53,37 +53,37 @@ export const RepertoireShiftsPanel: React.FC<RepertoireShiftsPanelProps> = ({
     >
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-          <span className="font-mono text-[#edb183]">{item.eco}</span>
+          <span className="font-mono text-felt">{item.eco}</span>
           {mode === 'inc' ? (
             <span
               className={`font-semibold ${
-                item.kind === 'new' ? 'text-[#e75a7c]' : 'text-[#edb183]'
+                item.kind === 'new' ? 'text-felt' : 'text-felt'
               }`}
             >
               {item.kind === 'new' ? 'Nueva incorporación' : 'En auge'}
             </span>
           ) : (
-            <span className="font-semibold text-[#f15152]">
+            <span className="font-semibold text-flag">
               {item.recentGames === 0 ? 'Dejó de jugarla' : 'En descenso'}
             </span>
           )}
-          <span className="text-[#f4d8cd]/55">({userCounterLabel})</span>
+          <span className="text-muted">({userCounterLabel})</span>
         </div>
-        <div className="text-sm font-medium text-[#f4d8cd] truncate mt-0.5">{item.name}</div>
-        <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] font-mono tabular-nums text-[#f4d8cd]/60">
+        <div className="text-sm font-medium text-ink truncate mt-0.5">{item.name}</div>
+        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums text-muted">
           <span>
-            Reciente: <strong className="text-[#f4d8cd]">{item.recentSharePct.toFixed(0)}%</strong> (
+            Reciente: <strong className="text-ink">{item.recentSharePct.toFixed(0)}%</strong> (
             {item.recentGames} p.)
           </span>
           <span aria-hidden="true">·</span>
           <span>
-            Antes: <strong className="text-[#f4d8cd]/80">{item.historicalSharePct.toFixed(0)}%</strong>{' '}
+            Antes: <strong className="text-ink">{item.historicalSharePct.toFixed(0)}%</strong>{' '}
             ({item.historicalGames} p.)
           </span>
           {mode === 'inc' && item.recentGames > 0 && (
             <>
               <span aria-hidden="true">·</span>
-              <span className="text-[#edb183]">
+              <span className="text-felt">
                 {item.recentScoreRate.toFixed(0)}% pts recientes
               </span>
             </>
@@ -94,7 +94,7 @@ export const RepertoireShiftsPanel: React.FC<RepertoireShiftsPanelProps> = ({
       <div className="flex items-center gap-3 shrink-0">
         <span
           className={`text-sm font-mono font-bold tabular-nums ${
-            item.shareDeltaPct >= 0 ? 'text-[#edb183]' : 'text-[#f15152]'
+            item.shareDeltaPct >= 0 ? 'text-felt' : 'text-flag'
           }`}
         >
           {item.shareDeltaPct >= 0 ? `+${item.shareDeltaPct.toFixed(0)}%` : `${item.shareDeltaPct.toFixed(0)}%`}
@@ -102,27 +102,26 @@ export const RepertoireShiftsPanel: React.FC<RepertoireShiftsPanelProps> = ({
         <button
           type="button"
           onClick={() => onExploreOpening(shiftItemToOpeningSummary(item))}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#1c2321] bg-[#e75a7c] hover:bg-[#f4d8cd] rounded-lg transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-felt bg-felt/10 hover:bg-felt/20 rounded-lg transition-colors whitespace-nowrap shrink-0"
         >
-          Estudio
-          <ArrowUpRight className="w-3.5 h-3.5" />
+          Ver en tablero
         </button>
       </div>
     </div>
   );
 
   return (
-    <section className="bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl overflow-hidden">
+    <section className="bg-paper border border-line rounded-xl overflow-hidden">
       {/* Header Bar */}
-      <div className="px-5 py-4 bg-[#151b19]/60 border-b border-[#f4d8cd]/12 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="px-5 py-4 bg-well border-b border-line flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-[#e75a7c]" />
-            <h3 className="text-base font-display font-bold text-[#f4d8cd]">
+            <Sparkles className="w-4 h-4 text-felt" />
+            <h3 className="text-base font-display font-bold text-ink">
               Detector de cambios recientes de repertorio
             </h3>
           </div>
-          <p className="text-xs text-[#f4d8cd]/65 mt-0.5 font-mono tabular-nums">
+          <p className="text-xs text-muted mt-0.5 font-mono tabular-nums">
             Comparando {report.recentGamesCount.toLocaleString('es-ES')} partidas recientes (
             {WINDOW_LABELS[windowMode].toLowerCase()}) frente a{' '}
             {report.historicalGamesCount.toLocaleString('es-ES')} anteriores
@@ -130,7 +129,7 @@ export const RepertoireShiftsPanel: React.FC<RepertoireShiftsPanelProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 p-1 bg-[#151b19] rounded-lg border border-[#f4d8cd]/10">
+          <div className="flex items-center gap-1 p-1 bg-well rounded-lg border border-line">
             {(['30d', '90d', 'recent25'] as ShiftWindowMode[]).map((w) => (
               <button
                 key={w}
@@ -138,8 +137,8 @@ export const RepertoireShiftsPanel: React.FC<RepertoireShiftsPanelProps> = ({
                 onClick={() => setWindowMode(w)}
                 className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
                   windowMode === w
-                    ? 'bg-[#e75a7c] text-[#1c2321]'
-                    : 'text-[#f4d8cd]/70 hover:text-[#f4d8cd]'
+                    ? 'bg-felt text-white'
+                    : 'text-muted hover:text-ink'
                 }`}
               >
                 {WINDOW_LABELS[w]}
@@ -147,14 +146,14 @@ export const RepertoireShiftsPanel: React.FC<RepertoireShiftsPanelProps> = ({
             ))}
           </div>
 
-          <div className="flex items-center gap-1 p-1 bg-[#151b19] rounded-lg border border-[#f4d8cd]/10">
+          <div className="flex items-center gap-1 p-1 bg-well rounded-lg border border-line">
             <button
               type="button"
               onClick={() => setColorView('white')}
               className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
                 colorView === 'white'
-                  ? 'bg-[#f4d8cd] text-[#1c2321]'
-                  : 'text-[#f4d8cd]/70 hover:text-[#f4d8cd]'
+                  ? 'bg-felt text-white'
+                  : 'text-muted hover:text-ink'
               }`}
             >
               {playerUsername} · Blancas
@@ -164,8 +163,8 @@ export const RepertoireShiftsPanel: React.FC<RepertoireShiftsPanelProps> = ({
               onClick={() => setColorView('black')}
               className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
                 colorView === 'black'
-                  ? 'bg-[#edb183] text-[#1c2321]'
-                  : 'text-[#f4d8cd]/70 hover:text-[#f4d8cd]'
+                  ? 'bg-felt text-white'
+                  : 'text-muted hover:text-ink'
               }`}
             >
               {playerUsername} · Negras
@@ -175,32 +174,32 @@ export const RepertoireShiftsPanel: React.FC<RepertoireShiftsPanelProps> = ({
       </div>
 
       {report.recentGamesCount < 6 || report.historicalGamesCount < 8 ? (
-        <div className="p-6 text-center text-xs text-[#f4d8cd]/60">
+        <div className="p-6 text-center text-xs text-muted">
           No hay suficientes partidas divididas entre el periodo reciente (
           {report.recentGamesCount}) y el histórico anterior ({report.historicalGamesCount}) para
-          este rango. Prueba seleccionar <strong className="text-[#edb183]">Último 25%</strong> o
+          este rango. Prueba seleccionar <strong className="text-felt">Último 25%</strong> o
           ampliar la muestra.
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-[#f4d8cd]/12">
+        <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-line">
           {/* Incorporated / Rising */}
           <div className="p-5">
-            <div className="flex items-center justify-between pb-3 border-b border-[#f4d8cd]/12">
+            <div className="flex items-center justify-between pb-3 border-b border-line">
               <div className="flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 text-[#edb183]" />
-                <h4 className="text-sm font-display font-bold text-[#f4d8cd]">
+                <TrendingUp className="w-4 h-4 text-felt" />
+                <h4 className="text-sm font-display font-bold text-ink">
                   Recién incorporadas o en auge ({playerUsername} {playerColorLabel})
                 </h4>
               </div>
-              <span className="text-xs font-mono text-[#edb183]">{incorporatedList.length}</span>
+              <span className="text-xs font-mono text-felt">{incorporatedList.length}</span>
             </div>
 
             {incorporatedList.length === 0 ? (
-              <p className="py-8 text-xs text-[#f4d8cd]/55 text-center">
+              <p className="py-8 text-xs text-muted text-center">
                 No se detectan aperturas nuevas o con subida marcada {playerColorLabel} en este periodo.
               </p>
             ) : (
-              <div className="divide-y divide-[#f4d8cd]/10 mt-1">
+              <div className="divide-y divide-line mt-1">
                 {incorporatedList.slice(0, 6).map((item) => renderShiftRow(item, 'inc'))}
               </div>
             )}
@@ -208,22 +207,22 @@ export const RepertoireShiftsPanel: React.FC<RepertoireShiftsPanelProps> = ({
 
           {/* Dropped / Abandoned */}
           <div className="p-5">
-            <div className="flex items-center justify-between pb-3 border-b border-[#f4d8cd]/12">
+            <div className="flex items-center justify-between pb-3 border-b border-line">
               <div className="flex items-center gap-2">
-                <TrendingDown className="w-4 h-4 text-[#f15152]" />
-                <h4 className="text-sm font-display font-bold text-[#f4d8cd]">
+                <TrendingDown className="w-4 h-4 text-flag" />
+                <h4 className="text-sm font-display font-bold text-ink">
                   Dejó de jugar recientemente ({playerUsername} {playerColorLabel})
                 </h4>
               </div>
-              <span className="text-xs font-mono text-[#f15152]">{droppedList.length}</span>
+              <span className="text-xs font-mono text-flag">{droppedList.length}</span>
             </div>
 
             {droppedList.length === 0 ? (
-              <p className="py-8 text-xs text-[#f4d8cd]/55 text-center">
+              <p className="py-8 text-xs text-muted text-center">
                 Mantiene activas sus aperturas habituales {playerColorLabel} respecto a su histórico.
               </p>
             ) : (
-              <div className="divide-y divide-[#f4d8cd]/10 mt-1">
+              <div className="divide-y divide-line mt-1">
                 {droppedList.slice(0, 6).map((item) => renderShiftRow(item, 'drop'))}
               </div>
             )}

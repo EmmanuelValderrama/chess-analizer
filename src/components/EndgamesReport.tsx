@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowUpRight, Clock, Crown, Flag, Hourglass, RotateCw } from 'lucide-react';
+import { Clock, Crown, Flag, Hourglass, RotateCw } from 'lucide-react';
 import type { NormalizedGame } from '../types/chess';
 import {
   buildEndgameSummaryReport,
@@ -69,13 +69,13 @@ export const EndgamesReport: React.FC<EndgamesReportProps> = ({
 
   if (!report || !colorScopedReport) {
     return (
-      <section className="bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-10 text-center">
-        <RotateCw className="w-6 h-6 text-[#edb183] animate-spin mx-auto mb-3" />
-        <p className="text-sm font-medium text-[#f4d8cd]">
+      <section className="bg-paper border border-line rounded-xl p-10 text-center">
+        <RotateCw className="w-6 h-6 text-felt animate-spin mx-auto mb-3" />
+        <p className="text-sm font-medium text-ink">
           Analizando fases finales de todas las partidas...
         </p>
         {progress && (
-          <p className="mt-1 text-xs font-mono tabular-nums text-[#f4d8cd]/60">
+          <p className="mt-1 text-xs font-mono tabular-nums text-muted">
             {progress.processed.toLocaleString('es-ES')} / {progress.total.toLocaleString('es-ES')} partidas procesadas
           </p>
         )}
@@ -103,47 +103,47 @@ export const EndgamesReport: React.FC<EndgamesReportProps> = ({
     <div className="flex flex-col gap-6">
       {/* Live Scanning Progress Banner (if still scanning large history) */}
       {analyzing && progress && (
-        <div className="bg-[#232b29] border border-[#edb183]/35 rounded-xl px-5 py-3 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5 text-xs text-[#f4d8cd]">
-            <RotateCw className="w-3.5 h-3.5 text-[#edb183] animate-spin shrink-0" />
+        <div className="bg-paper border border-felt/35 rounded-xl px-5 py-3 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5 text-xs text-ink">
+            <RotateCw className="w-3.5 h-3.5 text-felt animate-spin shrink-0" />
             <span>
               Analizando finales en segundo plano:{' '}
-              <span className="font-mono font-semibold tabular-nums text-[#edb183]">
+              <span className="font-mono font-semibold tabular-nums text-felt">
                 {progress.processed.toLocaleString('es-ES')}
               </span>{' '}
               / {progress.total.toLocaleString('es-ES')} partidas
             </span>
           </div>
-          <div className="w-40 h-1.5 rounded-full overflow-hidden bg-[#151b19] shrink-0">
+          <div className="w-40 h-1.5 rounded-full overflow-hidden bg-well shrink-0">
             <div
               style={{
                 width: `${Math.min(100, Math.round((progress.processed / Math.max(1, progress.total)) * 100))}%`,
               }}
-              className="h-full bg-[#edb183] transition-all duration-150"
+              className="h-full bg-felt transition-all duration-150"
             />
           </div>
         </div>
       )}
 
       {/* Top Filter Bar with Explicit Player Color Context */}
-      <section className="bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+      <section className="bg-paper border border-line rounded-xl px-5 py-4 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-lg font-display font-bold text-[#f4d8cd]">
+          <h2 className="text-lg font-display font-bold text-ink">
             Análisis de finales · {activeColorLabel}
           </h2>
-          <p className="text-xs text-[#f4d8cd]/65 mt-0.5">
+          <p className="text-xs text-muted mt-0.5">
             Detecta en qué tipos de final domina, dónde comete errores y si sufre simplificando con poco tiempo.
           </p>
         </div>
 
-        <div className="flex items-center gap-1 p-1 bg-[#151b19] rounded-lg border border-[#f4d8cd]/10">
+        <div className="flex items-center gap-1 p-1 bg-well rounded-lg border border-line overflow-x-auto no-scrollbar max-w-full">
           <button
             type="button"
             onClick={() => setColorFilter('all')}
             className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
               colorFilter === 'all'
-                ? 'bg-[#e75a7c] text-[#1c2321]'
-                : 'text-[#f4d8cd]/70 hover:text-[#f4d8cd]'
+                ? 'bg-felt text-white'
+                : 'text-muted hover:text-ink'
             }`}
           >
             Todos ({report.endgameGamesCount})
@@ -153,100 +153,100 @@ export const EndgamesReport: React.FC<EndgamesReportProps> = ({
             onClick={() => setColorFilter('white')}
             className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
               colorFilter === 'white'
-                ? 'bg-[#f4d8cd] text-[#1c2321]'
-                : 'text-[#f4d8cd]/70 hover:text-[#f4d8cd]'
+                ? 'bg-felt text-white'
+                : 'text-muted hover:text-ink'
             }`}
           >
-            {playerUsername} · Blancas ({report.whiteCount})
+            Con Blancas ({report.whiteCount})
           </button>
           <button
             type="button"
             onClick={() => setColorFilter('black')}
             className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
               colorFilter === 'black'
-                ? 'bg-[#edb183] text-[#1c2321]'
-                : 'text-[#f4d8cd]/70 hover:text-[#f4d8cd]'
+                ? 'bg-felt text-white'
+                : 'text-muted hover:text-ink'
             }`}
           >
-            {playerUsername} · Negras ({report.blackCount})
+            Con Negras ({report.blackCount})
           </button>
         </div>
       </section>
 
       {/* 4 Endgame KPI Cards */}
       <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-5 flex flex-col justify-between gap-3">
-          <div className="flex items-center justify-between text-xs text-[#f4d8cd]/65">
+        <div className="bg-paper border border-line rounded-xl p-5 flex flex-col gap-3">
+          <div className="flex items-center justify-between text-xs text-muted">
             <span>Frecuencia de finales</span>
-            <Hourglass className="w-4 h-4 text-[#edb183]/75" />
+            <Hourglass className="w-4 h-4 text-felt" />
           </div>
           <div>
             <div className="flex items-baseline gap-2.5">
-              <span className="text-2xl font-mono font-bold tabular-nums text-[#f4d8cd]">
+              <span className="text-2xl font-mono font-bold tabular-nums text-ink">
                 {report.endgameRate.toFixed(0)}%
               </span>
-              <span className="text-xs font-mono tabular-nums text-[#f4d8cd]/65">
+              <span className="text-xs font-mono tabular-nums text-muted">
                 {colorScopedReport.endgameGamesCount} finales
               </span>
             </div>
-            <p className="mt-1.5 text-xs text-[#f4d8cd]/65 leading-relaxed">
+            <p className="mt-1.5 text-xs text-muted leading-relaxed">
               Entra al final en la jugada{' '}
-              <span className="font-mono text-[#f4d8cd]">{colorScopedReport.avgEntryMove}</span>{' '}
+              <span className="font-mono text-ink">{colorScopedReport.avgEntryMove}</span>{' '}
               de media y juega{' '}
-              <span className="font-mono text-[#f4d8cd]">{colorScopedReport.avgEndgameMoves}</span>{' '}
+              <span className="font-mono text-ink">{colorScopedReport.avgEndgameMoves}</span>{' '}
               jugadas adicionales.
             </p>
           </div>
         </div>
 
-        <div className="bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-5 flex flex-col justify-between gap-3">
-          <div className="flex items-center justify-between text-xs text-[#f4d8cd]/65">
+        <div className="bg-paper border border-line rounded-xl p-5 flex flex-col gap-3">
+          <div className="flex items-center justify-between text-xs text-muted">
             <span>Efectividad en finales</span>
-            <Crown className="w-4 h-4 text-[#edb183]/75" />
+            <Crown className="w-4 h-4 text-felt" />
           </div>
           <div>
             <div className="flex items-baseline gap-2.5">
               <span
                 className={`text-2xl font-mono font-bold tabular-nums ${
                   colorScopedReport.scoreRate >= 55
-                    ? 'text-[#edb183]'
+                    ? 'text-felt'
                     : colorScopedReport.scoreRate < 45
-                    ? 'text-[#f15152]'
-                    : 'text-[#f4d8cd]'
+                    ? 'text-flag'
+                    : 'text-ink'
                 }`}
               >
                 {colorScopedReport.scoreRate.toFixed(1)}%
               </span>
-              <span className="text-xs font-mono tabular-nums text-[#f4d8cd]/65">
+              <span className="text-xs font-mono tabular-nums text-muted">
                 {colorScopedReport.wins}V · {colorScopedReport.draws}T · {colorScopedReport.losses}D
               </span>
             </div>
-            <p className="mt-1.5 text-xs text-[#f4d8cd]/65 leading-relaxed">
+            <p className="mt-1.5 text-xs text-muted leading-relaxed">
               {playerUsername} con Blancas:{' '}
-              <span className="font-mono text-[#f4d8cd]">{report.whiteScoreRate.toFixed(0)}%</span> ·
+              <span className="font-mono text-ink">{report.whiteScoreRate.toFixed(0)}%</span> ·
               con Negras:{' '}
-              <span className="font-mono text-[#f4d8cd]">{report.blackScoreRate.toFixed(0)}%</span>
+              <span className="font-mono text-ink">{report.blackScoreRate.toFixed(0)}%</span>
             </p>
           </div>
         </div>
 
-        <div className="bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-5 flex flex-col justify-between gap-3">
-          <div className="flex items-center justify-between text-xs text-[#f4d8cd]/65">
+        <div className="bg-paper border border-line rounded-xl p-5 flex flex-col gap-3">
+          <div className="flex items-center justify-between text-xs text-muted">
             <span>Finales bajo apuro (&le;15s)</span>
-            <Clock className="w-4 h-4 text-[#e75a7c]/80" />
+            <Clock className="w-4 h-4 text-felt" />
           </div>
           <div>
             <div className="flex items-baseline gap-2.5">
-              <span className="text-2xl font-mono font-bold tabular-nums text-[#f4d8cd]">
+              <span className="text-2xl font-mono font-bold tabular-nums text-ink">
                 {colorScopedReport.lowClockScoreRate !== null
                   ? `${colorScopedReport.lowClockScoreRate.toFixed(0)}%`
                   : '—'}
               </span>
-              <span className="text-xs font-mono tabular-nums text-[#f4d8cd]/65">
+              <span className="text-xs font-mono tabular-nums text-muted">
                 {colorScopedReport.lowClockCount} en apuro
               </span>
             </div>
-            <p className="mt-1.5 text-xs text-[#f4d8cd]/65 leading-relaxed">
+            <p className="mt-1.5 text-xs text-muted leading-relaxed">
               {colorScopedReport.normalClockScoreRate !== null
                 ? `Con >15 s en el reloj puntúa ${colorScopedReport.normalClockScoreRate.toFixed(0)}%. Finales ganados/perdidos por tiempo: ${colorScopedReport.timeoutWinsInEndgame}V / ${colorScopedReport.timeoutLossesInEndgame}D.`
                 : `Finales definidos por reloj: ${colorScopedReport.timeoutWinsInEndgame} victorias y ${colorScopedReport.timeoutLossesInEndgame} derrotas.`}
@@ -254,23 +254,23 @@ export const EndgamesReport: React.FC<EndgamesReportProps> = ({
           </div>
         </div>
 
-        <div className="bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-5 flex flex-col justify-between gap-3">
-          <div className="flex items-center justify-between text-xs text-[#f4d8cd]/65">
+        <div className="bg-paper border border-line rounded-xl p-5 flex flex-col gap-3">
+          <div className="flex items-center justify-between text-xs text-muted">
             <span>Finales de peones y técnica</span>
-            <Flag className="w-4 h-4 text-[#f15152]/80" />
+            <Flag className="w-4 h-4 text-flag/80" />
           </div>
           <div>
             <div className="flex items-baseline gap-2.5">
-              <span className="text-2xl font-mono font-bold tabular-nums text-[#f4d8cd]">
+              <span className="text-2xl font-mono font-bold tabular-nums text-ink">
                 {colorScopedReport.pawnSimplificationsScoreRate !== null
                   ? `${colorScopedReport.pawnSimplificationsScoreRate.toFixed(0)}%`
                   : `${colorScopedReport.checkmateWinsInEndgame}V / ${colorScopedReport.checkmateLossesInEndgame}D`}
               </span>
-              <span className="text-xs font-mono tabular-nums text-[#f4d8cd]/65">
+              <span className="text-xs font-mono tabular-nums text-muted">
                 {colorScopedReport.pawnSimplificationsCount} de peones
               </span>
             </div>
-            <p className="mt-1.5 text-xs text-[#f4d8cd]/65 leading-relaxed">
+            <p className="mt-1.5 text-xs text-muted leading-relaxed">
               {worstCat && bestCat && worstCat.id !== bestCat.id
                 ? `Mejor: ${bestCat.label} (${bestCat.scoreRate.toFixed(0)}%). Más débil: ${worstCat.label} (${worstCat.scoreRate.toFixed(0)}%).`
                 : `Mates en final: ${colorScopedReport.checkmateWinsInEndgame} dados / ${colorScopedReport.checkmateLossesInEndgame} recibidos.`}
@@ -282,13 +282,13 @@ export const EndgamesReport: React.FC<EndgamesReportProps> = ({
       {/* Breakdown by Endgame Category + Filterable Real Games List */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Column: Breakdown by Endgame Type */}
-        <div className="lg:col-span-5 bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-5">
-          <div className="flex items-center justify-between pb-3 border-b border-[#f4d8cd]/12">
+        <div className="min-w-0 lg:col-span-5 bg-paper border border-line rounded-xl p-5">
+          <div className="flex items-center justify-between pb-3 border-b border-line">
             <div>
-              <h3 className="text-base font-display font-bold text-[#f4d8cd]">
+              <h3 className="text-base font-display font-bold text-ink">
                 Rendimiento por tipo de final
               </h3>
-              <p className="text-xs text-[#f4d8cd]/60 mt-0.5">
+              <p className="text-xs text-muted mt-0.5">
                 Haz clic en una categoría para filtrar sus partidas
               </p>
             </div>
@@ -296,7 +296,7 @@ export const EndgamesReport: React.FC<EndgamesReportProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedCategory('all')}
-                className="text-xs font-medium text-[#edb183] hover:text-[#f4d8cd] transition-colors"
+                className="text-xs font-medium text-felt hover:text-ink transition-colors"
               >
                 Ver todos
               </button>
@@ -304,18 +304,18 @@ export const EndgamesReport: React.FC<EndgamesReportProps> = ({
           </div>
 
           {colorScopedReport.categories.length === 0 ? (
-            <div className="py-10 text-center text-xs text-[#f4d8cd]/55">
+            <div className="py-10 text-center text-xs text-muted">
               No se alcanzaron finales claros en esta selección de partidas.
             </div>
           ) : (
             <div className="mt-2">
-              <div className="grid grid-cols-[minmax(0,1fr)_48px_138px] items-center gap-2 pb-2 border-b border-[#f4d8cd]/10 text-[11px] font-medium text-[#f4d8cd]/55">
+              <div className="grid grid-cols-[minmax(0,1fr)_44px_96px] sm:grid-cols-[minmax(0,1fr)_48px_138px] items-center gap-2 pb-2 border-b border-line text-xs font-medium text-muted">
                 <span>Tipo de final</span>
                 <span className="text-right">Veces</span>
                 <span className="text-center">V · T · D</span>
               </div>
 
-              <div className="divide-y divide-[#f4d8cd]/10">
+              <div className="divide-y divide-line">
                 {colorScopedReport.categories.map((cat) => {
                   const pct = computeDisplayPercentages(cat.wins, cat.draws, cat.losses);
                   const isActive = selectedCategory === cat.id;
@@ -327,46 +327,46 @@ export const EndgamesReport: React.FC<EndgamesReportProps> = ({
                       onClick={() =>
                         setSelectedCategory((prev) => (prev === cat.id ? 'all' : cat.id))
                       }
-                      className={`w-full text-left grid grid-cols-[minmax(0,1fr)_48px_138px] items-center gap-2 py-3 px-1.5 -mx-1.5 rounded-md transition-colors ${
-                        isActive ? 'bg-[#151b19]' : 'hover:bg-[#151b19]/55'
+                      className={`w-full text-left grid grid-cols-[minmax(0,1fr)_44px_96px] sm:grid-cols-[minmax(0,1fr)_48px_138px] items-center gap-2 py-3 px-1.5 -mx-1.5 rounded-md transition-colors ${
+                        isActive ? 'bg-well' : 'hover:bg-well'
                       }`}
                     >
                       <div className="min-w-0">
-                        <div className="text-sm font-semibold text-[#f4d8cd] truncate">
+                        <div className="text-sm font-semibold text-ink truncate">
                           {cat.label}
                         </div>
-                        <div className="text-[11px] text-[#f4d8cd]/55 truncate">
+                        <div className="text-xs text-muted truncate">
                           {cat.scoreRate.toFixed(0)}% pts · ~{cat.avgEndgameMoves} jug.
                         </div>
                       </div>
 
-                      <div className="text-right text-sm font-mono font-semibold tabular-nums text-[#f4d8cd]">
+                      <div className="text-right text-sm font-mono font-semibold tabular-nums text-ink">
                         {cat.games}×
                       </div>
 
-                      <div className="h-6 w-full rounded-[4px] overflow-hidden flex bg-[#09090b] border border-[#f4d8cd]/25 font-mono text-[11px] font-bold tabular-nums select-none">
+                      <div className="h-6 w-full rounded-[4px] overflow-hidden flex bg-well border border-line font-mono text-xs font-bold tabular-nums select-none">
                         {cat.wins > 0 && (
                           <div
                             style={{ width: `${pct.w}%` }}
-                            className="h-full bg-white text-[#09090b] flex items-center justify-center px-1"
+                            className="h-full bg-win text-white flex items-center justify-center px-1"
                           >
-                            {pct.w >= 16 ? `${pct.w}%` : ''}
+                            {pct.w >= 22 ? `${pct.w}%` : ''}
                           </div>
                         )}
                         {cat.draws > 0 && (
                           <div
                             style={{ width: `${pct.d}%` }}
-                            className="h-full bg-[#737373] text-white flex items-center justify-center px-1 border-x border-[#09090b]/35"
+                            className="h-full bg-draw text-white flex items-center justify-center px-1 border-x border-paper"
                           >
-                            {pct.d >= 16 ? `${pct.d}%` : ''}
+                            {pct.d >= 22 ? `${pct.d}%` : ''}
                           </div>
                         )}
                         {cat.losses > 0 && (
                           <div
                             style={{ width: `${pct.l}%` }}
-                            className="h-full bg-[#09090b] text-white flex items-center justify-center px-1"
+                            className="h-full bg-loss text-white flex items-center justify-center px-1"
                           >
-                            {pct.l >= 16 ? `${pct.l}%` : ''}
+                            {pct.l >= 22 ? `${pct.l}%` : ''}
                           </div>
                         )}
                       </div>
@@ -379,22 +379,22 @@ export const EndgamesReport: React.FC<EndgamesReportProps> = ({
         </div>
 
         {/* Right Column: Real Endgame Games List */}
-        <div className="lg:col-span-7 bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#f4d8cd]/12">
+        <div className="min-w-0 lg:col-span-7 bg-paper border border-line rounded-xl p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-line">
             <div>
-              <h3 className="text-base font-display font-bold text-[#f4d8cd]">
+              <h3 className="text-base font-display font-bold text-ink">
                 Partidas llegadas al final
               </h3>
-              <p className="text-xs text-[#f4d8cd]/60 mt-0.5">
+              <p className="text-xs text-muted mt-0.5">
                 Abre cualquier partida directamente en el movimiento donde comenzó el final
               </p>
             </div>
 
-            <div className="flex items-center gap-1 p-1 bg-[#151b19] rounded-lg border border-[#f4d8cd]/10">
+            <div className="flex items-center gap-1 p-1 bg-well rounded-lg border border-line overflow-x-auto no-scrollbar max-w-full">
               {(
                 [
                   { id: 'all', label: 'Todas' },
-                  { id: 'loss', label: `Derrotas de ${playerUsername}` },
+                  { id: 'loss', label: 'Derrotas' },
                   { id: 'win', label: 'Victorias' },
                   { id: 'draw', label: 'Tablas' },
                 ] as const
@@ -403,10 +403,10 @@ export const EndgamesReport: React.FC<EndgamesReportProps> = ({
                   key={opt.id}
                   type="button"
                   onClick={() => setResultFilter(opt.id)}
-                  className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                  className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
                     resultFilter === opt.id
-                      ? 'bg-[#e75a7c] text-[#1c2321]'
-                      : 'text-[#f4d8cd]/70 hover:text-[#f4d8cd]'
+                      ? 'bg-felt text-white'
+                      : 'text-muted hover:text-ink'
                   }`}
                 >
                   {opt.label}
@@ -416,11 +416,11 @@ export const EndgamesReport: React.FC<EndgamesReportProps> = ({
           </div>
 
           {filteredGames.length === 0 ? (
-            <div className="py-10 text-center text-xs text-[#f4d8cd]/55">
+            <div className="py-10 text-center text-xs text-muted">
               Sin finales que coincidan con este filtro.
             </div>
           ) : (
-            <div className="divide-y divide-[#f4d8cd]/10 mt-1 max-h-[560px] overflow-y-auto pr-1">
+            <div className="divide-y divide-line mt-1 max-h-[560px] overflow-y-auto pr-1">
               {filteredGames.slice(0, 80).map((rec) => {
                 const g = rec.game;
                 const whitePlayer =
@@ -441,10 +441,10 @@ export const EndgamesReport: React.FC<EndgamesReportProps> = ({
 
                 const resultColor =
                   g.result === 'win'
-                    ? 'text-[#edb183]'
+                    ? 'text-felt'
                     : g.result === 'draw'
-                    ? 'text-[#f4d8cd]/75'
-                    : 'text-[#f15152]';
+                    ? 'text-muted'
+                    : 'text-flag';
 
                 return (
                   <div
@@ -454,30 +454,30 @@ export const EndgamesReport: React.FC<EndgamesReportProps> = ({
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2 text-xs">
                         <span className={`font-semibold ${resultColor}`}>{resultLabel}</span>
-                        <span aria-hidden="true" className="text-[#f4d8cd]/35">
+                        <span aria-hidden="true" className="text-muted">
                           ·
                         </span>
-                        <span className="font-mono text-[#edb183]">{rec.materialLabel}</span>
-                        <span aria-hidden="true" className="text-[#f4d8cd]/35">
+                        <span className="font-mono text-felt">{rec.materialLabel}</span>
+                        <span aria-hidden="true" className="text-muted">
                           ·
                         </span>
-                        <span className="text-[#f4d8cd]/65 font-mono tabular-nums">
+                        <span className="text-muted font-mono tabular-nums">
                           Jugada {rec.entryMoveNumber} de {rec.totalMoves}
                         </span>
                         {rec.lowClockInEndgame && (
-                          <span className="text-[#f15152] font-mono text-[11px]">
+                          <span className="text-flag font-mono text-xs">
                             · &le;15s reloj
                           </span>
                         )}
                       </div>
 
-                      <div className="mt-1 text-xs text-[#f4d8cd]/90 truncate">
-                        <span className="text-[#f4d8cd]/60">Blancas:</span> {whitePlayer}{' '}
-                        <span className="text-[#f4d8cd]/40 mx-1">vs</span>{' '}
-                        <span className="text-[#f4d8cd]/60">Negras:</span> {blackPlayer}
+                      <div className="mt-1 text-xs text-ink truncate">
+                        <span className="text-muted">Blancas:</span> {whitePlayer}{' '}
+                        <span className="text-muted mx-1">vs</span>{' '}
+                        <span className="text-muted">Negras:</span> {blackPlayer}
                       </div>
 
-                      <div className="mt-0.5 text-[11px] text-[#f4d8cd]/55 truncate">
+                      <div className="mt-0.5 text-xs text-muted truncate">
                         {rec.openingEs} ({g.eco}) · {formatDateEs(g.endTime)}
                       </div>
                     </div>
@@ -485,10 +485,9 @@ export const EndgamesReport: React.FC<EndgamesReportProps> = ({
                     <button
                       type="button"
                       onClick={() => onInspectEndgameInStudio(g, rec.entryPly)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#1c2321] bg-[#e75a7c] hover:bg-[#f4d8cd] rounded-lg transition-colors whitespace-nowrap shrink-0 self-start sm:self-center"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-felt bg-felt/10 hover:bg-felt/20 rounded-lg transition-colors whitespace-nowrap shrink-0 self-start sm:self-center"
                     >
-                      Ver final en Estudio
-                      <ArrowUpRight className="w-3.5 h-3.5" />
+                      Ver en tablero
                     </button>
                   </div>
                 );

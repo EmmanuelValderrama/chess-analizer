@@ -1,6 +1,7 @@
 import type { NormalizedGame, TimeClass } from '../types/chess';
 import { fastReplayMaterial } from './chessAnalytics';
 import { translateOpeningName } from './ecoNamesEs';
+import { extractSanTokens, getClockSeconds } from './pgnParse';
 
 export interface OpeningTheoryExitStat {
   eco: string;
@@ -59,53 +60,6 @@ function parseTimeControl(tc: string): { initialSec: number; incrementSec: numbe
   return { initialSec, incrementSec };
 }
 
-function parseClockComments(pgn: string): number[] {
-  const clocks: number[] = [];
-  const regex = /\[%clk\s+(\d+):(\d+):(\d+(?:\.\d+)?)\]/g;
-  let match: RegExpExecArray | null;
-  while ((match = regex.exec(pgn)) !== null) {
-    clocks.push(Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]));
-  }
-  return clocks;
-}
-
-function extractSanTokens(pgn: string): string[] {
-  if (!pgn) return [];
-  let body = pgn;
-  if (body.charCodeAt(0) === 91 /* '[' */) {
-    const dblLf = body.indexOf('\n\n');
-    const dblCrLf = body.indexOf('\r\n\r\n');
-    if (dblLf !== -1) body = body.slice(dblLf + 2);
-    else if (dblCrLf !== -1) body = body.slice(dblCrLf + 4);
-    else {
-      const lastBracket = body.lastIndexOf(']');
-      if (lastBracket !== -1) body = body.slice(lastBracket + 1);
-    }
-  }
-
-  if (!body.includes('{') && !body.includes('(') && !body.includes('.') && !body.includes('$')) {
-    const trimmed = body.trim();
-    if (!trimmed) return [];
-    const tokens = trimmed.split(/\s+/);
-    const last = tokens[tokens.length - 1];
-    if (last === '1-0' || last === '0-1' || last === '1/2-1/2' || last === '*') {
-      tokens.pop();
-    }
-    return tokens;
-  }
-
-  const cleaned = body
-    .replace(/\{[^}]*\}/g, ' ')
-    .replace(/\([^)]*\)/g, ' ')
-    .replace(/\$\d+/g, ' ')
-    .replace(/\d+\.+/g, ' ')
-    .replace(/1-0|0-1|1\/2-1\/2|\*/g, ' ')
-    .trim();
-
-  if (!cleaned) return [];
-  return cleaned.split(/\s+/).filter(Boolean);
-}
-
 interface AnalyzedGameTimeRecord {
   speed: Exclude<TimeClass, 'all'>;
   playerColor: 'white' | 'black';
@@ -161,12 +115,7 @@ function analyzeSingleGameTime(game: NormalizedGame): AnalyzedGameTimeRecord {
     errorsUnder5s: 0,
   };
 
-  let clockValues: number[] = [];
-  if (Array.isArray(game.clocks) && game.clocks.length > 0) {
-    clockValues = game.clocks.map((cs) => cs / 100);
-  } else if (game.pgn.includes('[%clk')) {
-    clockValues = parseClockComments(game.pgn);
-  }
+  const clockValues = getClockSeconds(game);
 
   const tc = parseTimeControl(game.timeControl);
   const tokens = extractSanTokens(game.pgn);

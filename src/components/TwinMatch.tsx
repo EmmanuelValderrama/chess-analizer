@@ -13,12 +13,15 @@ import {
 import type { PlayerProfile, TreeMoveStat } from '../types/chess';
 import { INITIAL_FEN, normalizeFenKey } from '../utils/chessAnalytics';
 import {
-  chooseTwinMove,
+  chooseBookMove,
   computeMaterialAdvantage,
   getEffectivePlayerElo,
+  getEngineSettings,
+  isThreefoldRepetition,
   type TwinOpeningMode,
   type TwinStrengthMode,
 } from '../utils/twinEngine';
+import { requestEngineMove } from '../utils/twinEngineClient';
 import { ChessBoard } from './ChessBoard';
 
 interface TwinMatchProps {
@@ -41,6 +44,8 @@ interface TwinMoveRecord {
   source?: 'book' | 'engine';
   bookGames?: number;
   bookFrequency?: number;
+  /** Relojes justo después de la jugada, para restaurarlos al deshacer. */
+  clocks: { user: number; twin: number };
 }
 
 type TimePreset = 'none' | '3+2' | '5+0' | '10+0';
@@ -82,6 +87,9 @@ export const TwinMatch: React.FC<TwinMatchProps> = ({
   const [userClock, setUserClock] = useState<number>(300);
   const [twinClock, setTwinClock] = useState<number>(300);
 
+  const clocksRef = useRef({ user: userClock, twin: twinClock });
+  clocksRef.current = { user: userClock, twin: twinClock };
+
   const moveListRef = useRef<HTMLDivElement>(null);
 
   const twinColor: 'white' | 'black' = userColor === 'white' ? 'black' : 'white';
@@ -101,11 +109,12 @@ export const TwinMatch: React.FC<TwinMatchProps> = ({
         : `Jaque mate · Victoria del gemelo de ${profile.username}`;
     }
     if (chessState.isStalemate()) return 'Tablas por rey ahogado';
-    if (chessState.isThreefoldRepetition()) return 'Tablas por triple repetición';
+    if (isThreefoldRepetition([INITIAL_FEN, ...moves.map((m) => m.fen)]))
+      return 'Tablas por triple repetición';
     if (chessState.isInsufficientMaterial()) return 'Tablas por material insuficiente';
     if (chessState.isDraw()) return 'Tablas';
     return null;
-  }, [chessState, currentTurnColor, userColor, resignedBy, timeoutWinner, profile.username]);
+  }, [chessState, moves, currentTurnColor, userColor, resignedBy, timeoutWinner, profile.username]);
 
   const isGameActive = !gameOverReason;
 
@@ -131,28 +140,28 @@ export const TwinMatch: React.FC<TwinMatchProps> = ({
     const tc = parseTimePreset(timePreset);
     if (!tc || !isGameActive || moves.length === 0) return;
 
-    const timer = setInterval(() => {
-      if (currentTurnColor === userColor) {
-        setUserClock((prev) => {
-          if (prev <= 1) {
-            setTimeoutWinner('twin');
-            return 0;
-          }
-          return prev - 1;
-        });
-      } else {
-        setTwinClock((prev) => {
-          if (prev <= 1) {
-            setTimeoutWinner('user');
-            return 0;
-          }
-          return prev - 1;
-        });
-      }
-    }, 1000);
-
-    return () => clearInterval(timer);
+    // Se descuenta el tiempo real transcurrido: contar ticks regalaría la fracción de
+    // segundo de cada jugada y se pararía con la pestaña en segundo plano.
+    const setClock = currentTurnColor === userColor ? setUserClock : setTwinClock;
+    let last = performance.now();
+    const consumeElapsed = () => {
+      const now = performance.now();
+      const elapsed = (now - last) / 1000;
+      last = now;
+      setClock((prev) => Math.max(0, prev - elapsed));
+    };
+    const timer = setInterval(consumeElapsed, 200);
+    return () => {
+      clearInterval(timer);
+      consumeElapsed();
+    };
   }, [timePreset, isGameActive, moves.length, currentTurnColor, userColor]);
+
+  useEffect(() => {
+    if (timePreset === 'none' || !isGameActive || moves.length === 0) return;
+    if (userClock <= 0) setTimeoutWinner('twin');
+    else if (twinClock <= 0) setTimeoutWinner('user');
+  }, [timePreset, isGameActive, moves.length, userClock, twinClock]);
 
   // Trigger Twin's move whenever it's Twin's turn
   useEffect(() => {
@@ -161,13 +170,17 @@ export const TwinMatch: React.FC<TwinMatchProps> = ({
 
     setTwinThinking(true);
     const delayMs = moves.length < 4 ? 320 : 420;
-    const handle = setTimeout(() => {
-      const choice = chooseTwinMove(fen, twinTree, openingMode, effectiveElo, strengthMode);
+    let cancelled = false;
+    const handle = setTimeout(async () => {
+      const choice =
+        chooseBookMove(fen, twinTree, openingMode) ??
+        (await requestEngineMove(fen, getEngineSettings(fen, effectiveElo, strengthMode)));
+      if (cancelled) return;
       if (choice) {
         const tc = parseTimePreset(timePreset);
-        if (tc && moves.length > 0) {
-          setTwinClock((c) => c + tc.incSec);
-        }
+        const inc = tc && moves.length > 0 ? tc.incSec : 0;
+        if (inc > 0) setTwinClock((c) => c + inc);
+        const { user, twin } = clocksRef.current;
         setMoves((prev) => [
           ...prev,
           {
@@ -180,6 +193,7 @@ export const TwinMatch: React.FC<TwinMatchProps> = ({
             source: choice.source,
             bookGames: choice.bookGames,
             bookFrequency: choice.bookFrequency,
+            clocks: { user, twin: twin + inc },
           },
         ]);
         setFen(choice.nextFen);
@@ -187,7 +201,10 @@ export const TwinMatch: React.FC<TwinMatchProps> = ({
       setTwinThinking(false);
     }, delayMs);
 
-    return () => clearTimeout(handle);
+    return () => {
+      cancelled = true;
+      clearTimeout(handle);
+    };
   }, [
     isGameActive,
     currentTurnColor,
@@ -252,9 +269,8 @@ export const TwinMatch: React.FC<TwinMatchProps> = ({
     if (!isGameActive || currentTurnColor !== userColor || twinThinking) return;
     if (reviewPly !== null && reviewPly < moves.length) return;
     const tc = parseTimePreset(timePreset);
-    if (tc && moves.length > 0) {
-      setUserClock((c) => c + tc.incSec);
-    }
+    const inc = tc && moves.length > 0 ? tc.incSec : 0;
+    if (inc > 0) setUserClock((c) => c + inc);
     setReviewPly(null);
     setMoves((prev) => [
       ...prev,
@@ -265,6 +281,7 @@ export const TwinMatch: React.FC<TwinMatchProps> = ({
         to,
         fen: nextFen,
         actor: 'user',
+        clocks: { user: userClock + inc, twin: twinClock },
       },
     ]);
     setFen(nextFen);
@@ -278,7 +295,11 @@ export const TwinMatch: React.FC<TwinMatchProps> = ({
       cutIndex -= 1;
     }
     const nextMoves = moves.slice(0, cutIndex);
+    const initial = parseTimePreset(timePreset)?.initialSec ?? 0;
+    const clocks = nextMoves[nextMoves.length - 1]?.clocks ?? { user: initial, twin: initial };
     setMoves(nextMoves);
+    setUserClock(clocks.user);
+    setTwinClock(clocks.twin);
     setReviewPly(null);
     setFen(nextMoves.length > 0 ? nextMoves[nextMoves.length - 1].fen : INITIAL_FEN);
     setResignedBy(null);
@@ -321,19 +342,19 @@ export const TwinMatch: React.FC<TwinMatchProps> = ({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       {/* Left: Chessboard + Clocks */}
-      <div className="lg:col-span-5 bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-4 sm:p-5 flex flex-col gap-3">
+      <div className="lg:col-span-5 bg-paper border border-line rounded-xl p-4 sm:p-5 flex flex-col gap-3">
         {/* Opponent Twin Bar (Top) */}
-        <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#151b19] border border-[#f4d8cd]/10">
+        <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-well border border-line">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold text-[#f4d8cd] truncate">
+              <span className="text-sm font-semibold text-ink truncate">
                 Gemelo de {profile.username}
               </span>
-              <span className="font-mono text-xs text-[#edb183]">
-                · {twinColor === 'white' ? 'Blancas' : 'Negras'} ({effectiveElo})
+              <span className="font-mono text-xs text-felt">
+                {effectiveElo}
               </span>
             </div>
-            <div className="text-[11px] text-[#f4d8cd]/65">
+            <div className="text-xs text-muted">
               {twinThinking
                 ? 'Calculando jugada...'
                 : lastTwinMove?.source === 'book'
@@ -348,8 +369,8 @@ export const TwinMatch: React.FC<TwinMatchProps> = ({
             <div
               className={`px-3 py-1 rounded-md font-mono text-sm font-semibold tabular-nums ${
                 currentTurnColor === twinColor && isGameActive
-                  ? 'bg-[#edb183] text-[#1c2321]'
-                  : 'bg-[#232b29] text-[#f4d8cd]/80'
+                  ? 'bg-felt text-white'
+                  : 'bg-paper text-ink'
               }`}
             >
               {formatClock(twinClock)}
@@ -367,13 +388,13 @@ export const TwinMatch: React.FC<TwinMatchProps> = ({
         />
 
         {/* User Bar (Bottom) */}
-        <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#151b19] border border-[#f4d8cd]/10">
+        <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-well border border-line">
           <div className="flex items-center gap-2">
-            <span className="text-sm font-semibold text-[#f4d8cd]">
+            <span className="text-sm font-semibold text-ink">
               Tú · {userColor === 'white' ? 'Blancas' : 'Negras'}
             </span>
             {userLead !== 0 && (
-              <span className="font-mono text-xs text-[#edb183]">
+              <span className="font-mono text-xs text-felt">
                 {userLead > 0 ? `+${userLead}` : userLead}
               </span>
             )}
@@ -383,8 +404,8 @@ export const TwinMatch: React.FC<TwinMatchProps> = ({
             <div
               className={`px-3 py-1 rounded-md font-mono text-sm font-semibold tabular-nums ${
                 currentTurnColor === userColor && isGameActive
-                  ? 'bg-[#e75a7c] text-[#1c2321]'
-                  : 'bg-[#232b29] text-[#f4d8cd]/80'
+                  ? 'bg-felt text-white'
+                  : 'bg-paper text-ink'
               }`}
             >
               {formatClock(userClock)}
@@ -393,9 +414,9 @@ export const TwinMatch: React.FC<TwinMatchProps> = ({
         </div>
 
         {/* Match Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#f4d8cd]/12">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line">
           <div className="flex items-center gap-1.5">
-            <div className="flex items-center gap-0.5 bg-[#151b19] border border-[#f4d8cd]/12 rounded-lg p-0.5">
+            <div className="flex items-center gap-0.5 bg-well border border-line rounded-lg p-0.5">
               <button
                 type="button"
                 onClick={() =>
@@ -406,11 +427,11 @@ export const TwinMatch: React.FC<TwinMatchProps> = ({
                 }
                 disabled={activePly === 0}
                 title="Retroceder jugada (←)"
-                className="p-1.5 text-[#f4d8cd] hover:bg-[#1c2321] rounded-md disabled:opacity-35 transition-colors"
+                className="p-1.5 text-ink hover:bg-line rounded-md disabled:opacity-35 transition-colors"
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
               </button>
-              <span className="px-1.5 text-[11px] font-mono tabular-nums text-[#f4d8cd]/70">
+              <span className="px-1.5 text-xs font-mono tabular-nums text-muted">
                 {activePly}/{moves.length}
               </span>
               <button
@@ -424,7 +445,7 @@ export const TwinMatch: React.FC<TwinMatchProps> = ({
                 }
                 disabled={!isReviewingPast}
                 title="Avanzar jugada (→)"
-                className="p-1.5 text-[#f4d8cd] hover:bg-[#1c2321] rounded-md disabled:opacity-35 transition-colors"
+                className="p-1.5 text-ink hover:bg-line rounded-md disabled:opacity-35 transition-colors"
               >
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>
@@ -433,7 +454,7 @@ export const TwinMatch: React.FC<TwinMatchProps> = ({
               type="button"
               onClick={handleUndo}
               disabled={twinThinking || moves.length === 0}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#f4d8cd] bg-[#151b19] hover:bg-[#1c2321] border border-[#f4d8cd]/12 rounded-lg disabled:opacity-35 transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-ink bg-well hover:bg-line border border-line rounded-lg disabled:opacity-35 transition-colors whitespace-nowrap shrink-0"
             >
               <Undo2 className="w-3.5 h-3.5" />
               Deshacer
@@ -441,7 +462,7 @@ export const TwinMatch: React.FC<TwinMatchProps> = ({
             <button
               type="button"
               onClick={() => startNewGame()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#f4d8cd] bg-[#151b19] hover:bg-[#1c2321] border border-[#f4d8cd]/12 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-ink bg-well hover:bg-line border border-line rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Reiniciar
@@ -452,7 +473,7 @@ export const TwinMatch: React.FC<TwinMatchProps> = ({
             <button
               type="button"
               onClick={() => startNewGame(userColor === 'white' ? 'black' : 'white')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#f4d8cd] bg-[#151b19] hover:bg-[#1c2321] border border-[#f4d8cd]/12 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-ink bg-well hover:bg-line border border-line rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               <ArrowRightLeft className="w-3.5 h-3.5" />
               Cambiar color
@@ -461,7 +482,7 @@ export const TwinMatch: React.FC<TwinMatchProps> = ({
               <button
                 type="button"
                 onClick={() => setResignedBy('user')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#f15152] bg-[#f15152]/10 hover:bg-[#f15152]/20 border border-[#f15152]/30 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-flag bg-flag/10 hover:bg-flag/20 border border-flag/30 rounded-lg transition-colors whitespace-nowrap shrink-0"
               >
                 <Flag className="w-3.5 h-3.5" />
                 Abandonar
@@ -472,62 +493,62 @@ export const TwinMatch: React.FC<TwinMatchProps> = ({
       </div>
 
       {/* Right: Twin Configuration, Status & Move Log */}
-      <div className="lg:col-span-7 bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-4 sm:p-5 flex flex-col gap-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#f4d8cd]/12">
+      <div className="lg:col-span-7 bg-paper border border-line rounded-xl p-4 sm:p-5 flex flex-col gap-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-line">
           <div>
-            <h2 className="text-lg font-display font-semibold text-[#f4d8cd]">
-              Entrenamiento contra el Gemelo de {profile.username}
+            <h2 className="text-lg font-display font-semibold text-ink">
+              Juega contra el gemelo de {profile.username}
             </h2>
-            <p className="text-xs text-[#f4d8cd]/65 mt-0.5">
-              En la apertura responde exactamente según sus partidas reales; después juega calibrado a su Elo ({effectiveElo}).
+            <p className="text-xs text-muted mt-0.5">
+              En la apertura responde como en sus partidas reales. Después sigue el motor, ajustado a su Elo.
             </p>
           </div>
         </div>
 
         {/* Twin Settings Bar */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-[11px] text-[#f4d8cd]/60 mb-1.5">
-              Colores (Tú vs {profile.username})
+            <label className="block text-xs text-muted mb-1.5">
+              Tu color
             </label>
-            <div className="flex items-center gap-1 p-1 bg-[#151b19] rounded-lg border border-[#f4d8cd]/10">
+            <div className="flex items-center gap-1 p-1 bg-well rounded-lg border border-line">
               <button
                 type="button"
                 onClick={() => startNewGame('white', timePreset)}
                 className={`flex-1 py-1.5 px-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
                   userColor === 'white'
-                    ? 'bg-[#f4d8cd] text-[#1c2321]'
-                    : 'text-[#f4d8cd]/70 hover:text-[#f4d8cd]'
+                    ? 'bg-felt text-white'
+                    : 'text-muted hover:text-ink'
                 }`}
                 title={`Tú con Blancas · Gemelo de ${profile.username} con Negras`}
               >
-                Tú: Blancas
+                Blancas
               </button>
               <button
                 type="button"
                 onClick={() => startNewGame('black', timePreset)}
                 className={`flex-1 py-1.5 px-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
                   userColor === 'black'
-                    ? 'bg-[#edb183] text-[#1c2321]'
-                    : 'text-[#f4d8cd]/70 hover:text-[#f4d8cd]'
+                    ? 'bg-felt text-white'
+                    : 'text-muted hover:text-ink'
                 }`}
                 title={`Tú con Negras · Gemelo de ${profile.username} con Blancas`}
               >
-                Tú: Negras
+                Negras
               </button>
             </div>
           </div>
 
           <div>
-            <label className="block text-[11px] text-[#f4d8cd]/60 mb-1.5">Estilo de apertura</label>
-            <div className="flex items-center gap-1 p-1 bg-[#151b19] rounded-lg border border-[#f4d8cd]/10">
+            <label className="block text-xs text-muted mb-1.5">Aperturas del gemelo</label>
+            <div className="flex items-center gap-1 p-1 bg-well rounded-lg border border-line">
               <button
                 type="button"
                 onClick={() => setOpeningMode('weighted')}
                 className={`flex-1 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
                   openingMode === 'weighted'
-                    ? 'bg-[#e75a7c] text-[#1c2321]'
-                    : 'text-[#f4d8cd]/70 hover:text-[#f4d8cd]'
+                    ? 'bg-felt text-white'
+                    : 'text-muted hover:text-ink'
                 }`}
               >
                 Sus hábitos
@@ -537,8 +558,8 @@ export const TwinMatch: React.FC<TwinMatchProps> = ({
                 onClick={() => setOpeningMode('mainline')}
                 className={`flex-1 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
                   openingMode === 'mainline'
-                    ? 'bg-[#e75a7c] text-[#1c2321]'
-                    : 'text-[#f4d8cd]/70 hover:text-[#f4d8cd]'
+                    ? 'bg-felt text-white'
+                    : 'text-muted hover:text-ink'
                 }`}
               >
                 Línea #1
@@ -546,13 +567,13 @@ export const TwinMatch: React.FC<TwinMatchProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="sm:col-span-2 grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-[11px] text-[#f4d8cd]/60 mb-1.5">Fuerza</label>
+              <label className="block text-xs text-muted mb-1.5">Fuerza</label>
               <select
                 value={strengthMode}
                 onChange={(e) => setStrengthMode(e.target.value as TwinStrengthMode)}
-                className="w-full px-2.5 py-2 text-xs bg-[#151b19] border border-[#f4d8cd]/15 rounded-lg text-[#f4d8cd] focus:outline-none focus:border-[#e75a7c]"
+                className="w-full px-2.5 py-2 text-xs bg-well border border-line rounded-lg text-ink focus:outline-none focus:border-felt"
               >
                 <option value="auto">Auto ({effectiveElo})</option>
                 <option value="relaxed">Suave</option>
@@ -561,7 +582,7 @@ export const TwinMatch: React.FC<TwinMatchProps> = ({
               </select>
             </div>
             <div>
-              <label className="block text-[11px] text-[#f4d8cd]/60 mb-1.5">Reloj</label>
+              <label className="block text-xs text-muted mb-1.5">Reloj</label>
               <select
                 value={timePreset}
                 onChange={(e) => {
@@ -569,7 +590,7 @@ export const TwinMatch: React.FC<TwinMatchProps> = ({
                   setTimePreset(next);
                   startNewGame(userColor, next);
                 }}
-                className="w-full px-2.5 py-2 text-xs bg-[#151b19] border border-[#f4d8cd]/15 rounded-lg text-[#f4d8cd] focus:outline-none focus:border-[#e75a7c]"
+                className="w-full px-2.5 py-2 text-xs bg-well border border-line rounded-lg text-ink focus:outline-none focus:border-felt"
               >
                 <option value="none">Sin reloj</option>
                 <option value="3+2">3+2</option>
@@ -582,13 +603,13 @@ export const TwinMatch: React.FC<TwinMatchProps> = ({
 
         {/* Game Over Banner */}
         {gameOverReason && (
-          <div className="p-4 rounded-xl bg-[#151b19] border border-[#edb183]/45 flex flex-wrap items-center justify-between gap-3">
-            <div className="text-sm font-semibold text-[#f4d8cd]">{gameOverReason}</div>
+          <div className="p-4 rounded-xl bg-well border border-felt/45 flex flex-wrap items-center justify-between gap-3">
+            <div className="text-sm font-semibold text-ink">{gameOverReason}</div>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => startNewGame()}
-                className="px-3.5 py-1.5 text-xs font-semibold text-[#1c2321] bg-[#edb183] hover:bg-[#f4d8cd] rounded-lg transition-colors whitespace-nowrap shrink-0"
+                className="px-3.5 py-1.5 text-xs font-semibold text-white bg-felt hover:bg-felt-dark rounded-lg transition-colors whitespace-nowrap shrink-0"
               >
                 Revancha
               </button>
@@ -600,7 +621,7 @@ export const TwinMatch: React.FC<TwinMatchProps> = ({
                     twinColor
                   )
                 }
-                className="px-3.5 py-1.5 text-xs font-semibold text-[#1c2321] bg-[#e75a7c] hover:bg-[#f4d8cd] rounded-lg transition-colors whitespace-nowrap shrink-0"
+                className="px-3.5 py-1.5 text-xs font-semibold text-white bg-felt hover:bg-felt-dark rounded-lg transition-colors whitespace-nowrap shrink-0"
               >
                 Revisar en Estudio
               </button>
@@ -614,48 +635,48 @@ export const TwinMatch: React.FC<TwinMatchProps> = ({
           <div
             className={`px-3.5 py-2.5 rounded-lg border flex flex-wrap items-center justify-between gap-2 text-xs ${
               lastTwinMove?.source === 'engine' || (activePly > 0 && !positionBookStats.inBook && displayedTurnColor === twinColor)
-                ? 'bg-[#e75a7c]/12 border-[#e75a7c]/35 text-[#f4d8cd]'
-                : 'bg-[#151b19] border-[#edb183]/30 text-[#f4d8cd]'
+                ? 'bg-felt/12 border-felt/35 text-ink'
+                : 'bg-well border-felt/30 text-ink'
             }`}
           >
             {activePly === 0 ? (
               <div className="flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-[#edb183] shrink-0" />
+                <BookOpen className="w-4 h-4 text-felt shrink-0" />
                 <span>
                   Posición inicial · El gemelo empezará jugando según las partidas reales de{' '}
-                  <strong className="text-[#edb183]">{profile.username}</strong>.
+                  <strong className="text-felt">{profile.username}</strong>.
                 </span>
               </div>
             ) : lastTwinMove?.source === 'engine' ? (
               <div className="flex items-center gap-2">
-                <Cpu className="w-4 h-4 text-[#e75a7c] shrink-0" />
+                <Cpu className="w-4 h-4 text-felt shrink-0" />
                 <span>
-                  <strong className="text-[#e75a7c]">Está jugando la máquina:</strong>{' '}
+                  <strong className="text-felt">Está jugando la máquina:</strong>{' '}
                   {profile.username} no ha llegado a esta línea en su historial (nivel {effectiveElo} Elo).
                 </span>
               </div>
             ) : positionBookStats.inBook && displayedTurnColor === twinColor ? (
               <div className="flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-[#edb183] shrink-0" />
+                <BookOpen className="w-4 h-4 text-felt shrink-0" />
                 <span>
-                  <strong className="text-[#edb183]">{profile.username} ha jugado esta línea:</strong>{' '}
+                  <strong className="text-felt">{profile.username} ha jugado esta línea:</strong>{' '}
                   {positionBookStats.totalGames}{' '}
                   {positionBookStats.totalGames === 1 ? 'partida registrada' : 'partidas registradas'} aquí.
                 </span>
               </div>
             ) : !positionBookStats.inBook && displayedTurnColor === twinColor ? (
               <div className="flex items-center gap-2">
-                <Cpu className="w-4 h-4 text-[#e75a7c] shrink-0" />
+                <Cpu className="w-4 h-4 text-felt shrink-0" />
                 <span>
-                  <strong className="text-[#e75a7c]">Fuera del historial:</strong>{' '}
+                  <strong className="text-felt">Fuera del historial:</strong>{' '}
                   {profile.username} nunca ha jugado esta variante; responderá la máquina.
                 </span>
               </div>
             ) : lastTwinMove?.source === 'book' ? (
               <div className="flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-[#edb183] shrink-0" />
+                <BookOpen className="w-4 h-4 text-felt shrink-0" />
                 <span>
-                  <strong className="text-[#edb183]">{profile.username} ha jugado esta línea:</strong>{' '}
+                  <strong className="text-felt">{profile.username} ha jugado esta línea:</strong>{' '}
                   su última jugada ({lastTwinMove.san}) aparece en{' '}
                   <span className="font-mono">{lastTwinMove.bookGames}</span>{' '}
                   {lastTwinMove.bookGames === 1 ? 'partida' : 'partidas'} ({lastTwinMove.bookFrequency?.toFixed(0)}%).
@@ -663,25 +684,25 @@ export const TwinMatch: React.FC<TwinMatchProps> = ({
               </div>
             ) : (
               <div className="flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-[#edb183] shrink-0" />
+                <BookOpen className="w-4 h-4 text-felt shrink-0" />
                 <span>
-                  <strong className="text-[#edb183]">En línea teórica:</strong> sigue jugando para explorar el repertorio de {profile.username}.
+                  <strong className="text-felt">En línea teórica:</strong> sigue jugando para explorar el repertorio de {profile.username}.
                 </span>
               </div>
             )}
           </div>
 
-          <div className="flex items-center justify-between text-xs text-[#f4d8cd]/65">
+          <div className="flex items-center justify-between text-xs text-muted">
             <span>
               Blancas: {userColor === 'white' ? 'Tú' : profile.username} · Negras:{' '}
               {userColor === 'black' ? 'Tú' : profile.username}
             </span>
             <div className="flex items-center gap-3">
-              <span className="inline-flex items-center gap-1 text-[#edb183]">
+              <span className="inline-flex items-center gap-1 text-felt">
                 <BookOpen className="w-3.5 h-3.5" />
                 Ha jugado ({profile.username})
               </span>
-              <span className="inline-flex items-center gap-1 text-[#e75a7c]">
+              <span className="inline-flex items-center gap-1 text-felt">
                 <Cpu className="w-3.5 h-3.5" />
                 Máquina
               </span>
@@ -690,10 +711,10 @@ export const TwinMatch: React.FC<TwinMatchProps> = ({
 
           <div
             ref={moveListRef}
-            className="h-[290px] overflow-y-auto border border-[#f4d8cd]/12 rounded-lg bg-[#151b19] divide-y divide-[#f4d8cd]/8"
+            className="h-[290px] overflow-y-auto border border-line rounded-lg bg-well divide-y divide-line"
           >
             {movePairs.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center px-6 text-center text-xs text-[#f4d8cd]/55 gap-1">
+              <div className="h-full flex flex-col items-center justify-center px-6 text-center text-xs text-muted gap-1">
                 <span>
                   {userColor === 'white'
                     ? 'Haz tu primera jugada en el tablero (por ejemplo, e4 o d4) para comenzar.'
@@ -704,9 +725,9 @@ export const TwinMatch: React.FC<TwinMatchProps> = ({
               movePairs.map((pair) => (
                 <div
                   key={pair.num}
-                  className="grid grid-cols-12 items-center text-xs font-mono hover:bg-[#1c2321]/60"
+                  className="grid grid-cols-12 items-center text-xs font-mono hover:bg-line/60"
                 >
-                  <div className="col-span-2 py-2 px-3 text-[#f4d8cd]/45 tabular-nums border-r border-[#f4d8cd]/10">
+                  <div className="col-span-2 py-2 px-3 text-muted tabular-nums border-r border-line">
                     {pair.num}.
                   </div>
                   <button
@@ -717,18 +738,18 @@ export const TwinMatch: React.FC<TwinMatchProps> = ({
                     }
                     className={`col-span-5 py-2 px-3 text-left flex items-center justify-between transition-colors ${
                       pair.white && activePly === pair.white.ply
-                        ? 'bg-[#e75a7c]/25 text-[#f4d8cd]'
-                        : 'text-[#f4d8cd] hover:bg-[#232b29]'
+                        ? 'bg-felt/25 text-ink'
+                        : 'text-ink hover:bg-line'
                     }`}
                   >
                     <span className="font-semibold">{pair.white?.san || ''}</span>
                     {pair.white?.actor === 'twin' && pair.white.source === 'book' && (
-                      <span className="text-[10px] text-[#edb183]">
+                      <span className="text-xs text-felt">
                         Real {pair.white.bookFrequency?.toFixed(0)}%
                       </span>
                     )}
                     {pair.white?.actor === 'twin' && pair.white.source === 'engine' && (
-                      <span className="text-[10px] text-[#e75a7c]">Máquina</span>
+                      <span className="text-xs text-felt">Máquina</span>
                     )}
                   </button>
                   <button
@@ -740,18 +761,18 @@ export const TwinMatch: React.FC<TwinMatchProps> = ({
                     }
                     className={`col-span-5 py-2 px-3 text-left flex items-center justify-between transition-colors ${
                       pair.black && activePly === pair.black.ply
-                        ? 'bg-[#e75a7c]/25 text-[#f4d8cd]'
-                        : 'text-[#f4d8cd] hover:bg-[#232b29] disabled:hover:bg-transparent'
+                        ? 'bg-felt/25 text-ink'
+                        : 'text-ink hover:bg-line disabled:hover:bg-transparent'
                     }`}
                   >
                     <span className="font-semibold">{pair.black?.san || ''}</span>
                     {pair.black?.actor === 'twin' && pair.black.source === 'book' && (
-                      <span className="text-[10px] text-[#edb183]">
+                      <span className="text-xs text-felt">
                         Real {pair.black.bookFrequency?.toFixed(0)}%
                       </span>
                     )}
                     {pair.black?.actor === 'twin' && pair.black.source === 'engine' && (
-                      <span className="text-[10px] text-[#e75a7c]">Máquina</span>
+                      <span className="text-xs text-felt">Máquina</span>
                     )}
                   </button>
                 </div>

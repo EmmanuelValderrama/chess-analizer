@@ -84,10 +84,10 @@ export const GamesTable: React.FC<GamesTableProps> = ({
   };
 
   return (
-    <div className="bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-4 sm:p-5 flex flex-col gap-4">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-[#f4d8cd]/12">
+    <div className="bg-paper border border-line rounded-xl p-4 sm:p-5 flex flex-col gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-line">
         <div className="flex flex-wrap items-center gap-2 max-w-full">
-          <div className="flex items-center gap-1 p-1 bg-[#151b19] rounded-lg border border-[#f4d8cd]/10 overflow-x-auto no-scrollbar max-w-full">
+          <div className="flex items-center gap-1 p-1 bg-well rounded-lg border border-line overflow-x-auto no-scrollbar max-w-full">
             {(['all', 'win', 'draw', 'loss'] as const).map((r) => (
               <button
                 key={r}
@@ -95,8 +95,8 @@ export const GamesTable: React.FC<GamesTableProps> = ({
                 onClick={() => setResultFilter(r)}
                 className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
                   resultFilter === r
-                    ? 'bg-[#e75a7c] text-[#1c2321]'
-                    : 'text-[#f4d8cd]/70 hover:text-[#f4d8cd]'
+                    ? 'bg-felt text-white'
+                    : 'text-muted hover:text-ink'
                 }`}
               >
                 {r === 'all' ? 'Todas' : r === 'win' ? 'Victorias' : r === 'draw' ? 'Tablas' : 'Derrotas'}
@@ -104,7 +104,7 @@ export const GamesTable: React.FC<GamesTableProps> = ({
             ))}
           </div>
 
-          <div className="flex items-center gap-1 p-1 bg-[#151b19] rounded-lg border border-[#f4d8cd]/10 overflow-x-auto no-scrollbar max-w-full">
+          <div className="flex items-center gap-1 p-1 bg-well rounded-lg border border-line overflow-x-auto no-scrollbar max-w-full">
             {(['all', 'white', 'black'] as const).map((c) => (
               <button
                 key={c}
@@ -112,8 +112,8 @@ export const GamesTable: React.FC<GamesTableProps> = ({
                 onClick={() => setColorFilter(c)}
                 className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 max-w-[200px] truncate ${
                   colorFilter === c
-                    ? 'bg-[#edb183] text-[#1c2321]'
-                    : 'text-[#f4d8cd]/70 hover:text-[#f4d8cd]'
+                    ? 'bg-felt text-white'
+                    : 'text-muted hover:text-ink'
                 }`}
               >
                 {c === 'all'
@@ -128,13 +128,13 @@ export const GamesTable: React.FC<GamesTableProps> = ({
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto">
           <div className="relative flex-1 lg:w-64">
-            <Search className="w-3.5 h-3.5 text-[#f4d8cd]/45 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               placeholder="Buscar rival, apertura o ECO..."
-              className="w-full pl-8 pr-3 py-1.5 text-xs bg-[#151b19] border border-[#f4d8cd]/15 rounded-lg text-[#f4d8cd] placeholder:text-[#f4d8cd]/40 focus:outline-none focus:border-[#e75a7c]"
+              className="w-full pl-8 pr-3 py-1.5 text-xs bg-well border border-line rounded-lg text-ink placeholder:text-muted focus:outline-none focus:border-felt"
             />
           </div>
 
@@ -149,17 +149,17 @@ export const GamesTable: React.FC<GamesTableProps> = ({
                     window.setTimeout(() => setExportedTag(null), 2500);
                   }
                 }}
-                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#f4d8cd] bg-[#151b19] hover:bg-[#1c2321] border border-[#edb183]/35 rounded-lg transition-colors whitespace-nowrap"
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-ink bg-well hover:bg-line border border-felt/35 rounded-lg transition-colors whitespace-nowrap"
                 title="Descargar solo las partidas filtradas en un archivo .pgn"
               >
                 {exportedTag === 'filtered' ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                    <Check className="w-3.5 h-3.5 text-felt" />
                     Filtradas ({filtered.length.toLocaleString('es-ES')})
                   </>
                 ) : (
                   <>
-                    <Download className="w-3.5 h-3.5 text-[#edb183]" />
+                    <Download className="w-3.5 h-3.5 text-felt" />
                     Filtradas ({filtered.length.toLocaleString('es-ES')})
                   </>
                 )}
@@ -176,7 +176,7 @@ export const GamesTable: React.FC<GamesTableProps> = ({
                     window.setTimeout(() => setExportedTag(null), 2500);
                   }
                 }}
-                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#1c2321] bg-[#edb183] hover:bg-[#f4d8cd] rounded-lg transition-colors whitespace-nowrap"
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-felt hover:bg-felt-dark rounded-lg transition-colors whitespace-nowrap"
                 title={`Descargar todas las ${games.length.toLocaleString('es-ES')} partidas cargadas de ${playerUsername} en un archivo .pgn`}
               >
                 {exportedTag === 'all' ? (
@@ -197,13 +197,13 @@ export const GamesTable: React.FC<GamesTableProps> = ({
       </div>
 
       {filtered.length === 0 ? (
-        <div className="py-12 text-center text-sm text-[#f4d8cd]/60">
+        <div className="py-12 text-center text-sm text-muted">
           No hay partidas que coincidan con los filtros seleccionados.
         </div>
       ) : (
         <>
           {/* Mobile Card List */}
-          <div className="md:hidden flex flex-col divide-y divide-[#f4d8cd]/10">
+          <div className="md:hidden flex flex-col divide-y divide-line">
             {paginatedRows.map((g) => (
               <div
                 key={g.id}
@@ -215,33 +215,33 @@ export const GamesTable: React.FC<GamesTableProps> = ({
                     <span
                       className={`font-semibold ${
                         g.result === 'win'
-                          ? 'text-[#edb183]'
+                          ? 'text-felt'
                           : g.result === 'loss'
-                          ? 'text-[#f15152]'
-                          : 'text-[#f4d8cd]/80'
+                          ? 'text-flag'
+                          : 'text-ink'
                       }`}
                     >
                       {g.result === 'win' ? 'Victoria' : g.result === 'loss' ? 'Derrota' : 'Tablas'}
                     </span>
-                    <span className="text-[#f4d8cd]/50 truncate">
+                    <span className="text-muted truncate">
                       · {SPEED_LABELS[g.timeClass] || g.timeClass} {g.timeControl}
                     </span>
                   </div>
-                  <span className="font-mono text-[11px] tabular-nums text-[#f4d8cd]/55 shrink-0">
+                  <span className="font-mono text-xs tabular-nums text-muted shrink-0">
                     {formatDate(g.endTime)}
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="text-[#f4d8cd]/85 truncate">
+                  <span className="text-ink truncate">
                     {g.playerColor === 'white' ? 'Blancas' : 'Negras'} ({g.playerRating}) vs{' '}
-                    <strong className="text-[#f4d8cd]">{g.opponentName}</strong> ({g.opponentRating})
+                    <strong className="text-ink">{g.opponentName}</strong> ({g.opponentRating})
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
-                  <div className="text-[11px] text-[#f4d8cd]/75 truncate">
-                    <span className="font-mono text-[#edb183] mr-1.5">{g.eco}</span>
+                  <div className="text-xs text-muted truncate">
+                    <span className="font-mono text-felt mr-1.5">{g.eco}</span>
                     {translateOpeningName(g.openingName)}
                   </div>
                   <div className="inline-flex items-center gap-2 shrink-0">
@@ -251,7 +251,7 @@ export const GamesTable: React.FC<GamesTableProps> = ({
                         e.stopPropagation();
                         onWatchGame(g);
                       }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#1c2321] bg-[#e75a7c] hover:bg-[#f4d8cd] rounded-md transition-colors"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-felt bg-felt/10 hover:bg-felt/20 rounded-md transition-colors"
                     >
                       <Play className="w-3 h-3" />
                       Ver
@@ -261,7 +261,7 @@ export const GamesTable: React.FC<GamesTableProps> = ({
                       target="_blank"
                       rel="noreferrer"
                       onClick={(e) => e.stopPropagation()}
-                      className="p-1 text-[#f4d8cd]/60 hover:text-[#f4d8cd]"
+                      className="p-1 text-muted hover:text-ink"
                       title="Abrir en plataforma original"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
@@ -274,56 +274,56 @@ export const GamesTable: React.FC<GamesTableProps> = ({
 
           {/* Desktop Table */}
           <div className="hidden md:block overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="w-full min-w-[860px] text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#f4d8cd]/12 text-[11px] font-medium text-[#f4d8cd]/60">
-                  <th className="py-2.5 px-3">Fecha</th>
-                  <th className="py-2.5 px-3">Ritmo</th>
-                  <th className="py-2.5 px-3">Color de {playerUsername}</th>
-                  <th className="py-2.5 px-3">Rival</th>
-                  <th className="py-2.5 px-3">Apertura</th>
-                  <th className="py-2.5 px-3">Resultado</th>
-                  <th className="py-2.5 px-3 text-right">Estudio</th>
+                <tr className="border-b border-line text-xs font-medium text-muted">
+                  <th className="py-2.5 px-2">Fecha</th>
+                  <th className="py-2.5 px-2">Ritmo</th>
+                  <th className="py-2.5 px-2">Su color</th>
+                  <th className="py-2.5 px-2">Rival</th>
+                  <th className="py-2.5 px-2">Apertura</th>
+                  <th className="py-2.5 px-2">Resultado</th>
+                  <th className="py-2.5 px-2 text-right">Tablero</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#f4d8cd]/10 text-xs">
+              <tbody className="divide-y divide-line text-xs">
                 {paginatedRows.map((g) => (
                   <tr
                     key={g.id}
                     onClick={() => onWatchGame(g)}
-                    className="hover:bg-[#1c2321]/55 cursor-pointer transition-colors"
+                    className="hover:bg-line/55 cursor-pointer transition-colors"
                   >
-                    <td className="py-2.5 px-3 font-mono tabular-nums text-[#f4d8cd]/65 whitespace-nowrap">
+                    <td className="py-2.5 px-2 font-mono tabular-nums text-muted whitespace-nowrap">
                       {formatDate(g.endTime)}
                     </td>
-                    <td className="py-2.5 px-3 text-[#f4d8cd]/85 whitespace-nowrap">
+                    <td className="py-2.5 px-2 text-ink whitespace-nowrap">
                       {SPEED_LABELS[g.timeClass] || g.timeClass}{' '}
-                      <span className="font-mono text-[#f4d8cd]/50">{g.timeControl}</span>
+                      <span className="font-mono text-muted">{g.timeControl}</span>
                     </td>
-                    <td className="py-2.5 px-3 text-[#f4d8cd]/85 whitespace-nowrap">
+                    <td className="py-2.5 px-2 text-ink whitespace-nowrap">
                       {g.playerColor === 'white' ? 'Blancas' : 'Negras'}{' '}
-                      <span className="font-mono tabular-nums text-[#f4d8cd]/50">
+                      <span className="font-mono tabular-nums text-muted">
                         ({g.playerRating})
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 text-[#f4d8cd] font-medium whitespace-nowrap">
+                    <td className="py-2.5 px-2 text-ink font-medium whitespace-nowrap">
                       {g.opponentName}{' '}
-                      <span className="font-mono tabular-nums text-[#f4d8cd]/60 font-normal">
+                      <span className="font-mono tabular-nums text-muted font-normal">
                         ({g.opponentRating})
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 text-[#f4d8cd]/85 max-w-[260px] truncate">
-                      <span className="font-mono text-[#edb183] mr-1.5">{g.eco}</span>
+                    <td className="py-2.5 px-2 text-ink w-full max-w-0 truncate">
+                      <span className="font-mono text-felt mr-1.5">{g.eco}</span>
                       {translateOpeningName(g.openingName)}
                     </td>
-                    <td className="py-2.5 px-3 whitespace-nowrap">
+                    <td className="py-2.5 px-2 whitespace-nowrap">
                       <span
                         className={`font-medium ${
                           g.result === 'win'
-                            ? 'text-[#edb183]'
+                            ? 'text-felt'
                             : g.result === 'loss'
-                            ? 'text-[#f15152]'
-                            : 'text-[#f4d8cd]/80'
+                            ? 'text-flag'
+                            : 'text-ink'
                         }`}
                       >
                         {g.result === 'win'
@@ -332,11 +332,11 @@ export const GamesTable: React.FC<GamesTableProps> = ({
                           ? 'Derrota'
                           : 'Tablas'}
                       </span>
-                      <span className="text-[#f4d8cd]/50 ml-1.5">
+                      <span className="text-muted ml-1.5">
                         · {TERMINATION_LABELS[g.termination] || g.termination}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                    <td className="py-2.5 px-2 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-2">
                         <button
                           type="button"
@@ -344,7 +344,7 @@ export const GamesTable: React.FC<GamesTableProps> = ({
                             e.stopPropagation();
                             onWatchGame(g);
                           }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#1c2321] bg-[#e75a7c] hover:bg-[#f4d8cd] rounded-md transition-colors"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-felt bg-felt/10 hover:bg-felt/20 rounded-md transition-colors"
                           title={`Reproducir partida de ${playerUsername}`}
                         >
                           <Play className="w-3 h-3" />
@@ -355,7 +355,7 @@ export const GamesTable: React.FC<GamesTableProps> = ({
                           target="_blank"
                           rel="noreferrer"
                           onClick={(e) => e.stopPropagation()}
-                          className="p-1 text-[#f4d8cd]/60 hover:text-[#f4d8cd]"
+                          className="p-1 text-muted hover:text-ink"
                           title="Abrir en plataforma original"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
@@ -371,7 +371,7 @@ export const GamesTable: React.FC<GamesTableProps> = ({
       )}
 
       {filtered.length > pageSize && (
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#f4d8cd]/12 text-xs text-[#f4d8cd]/70">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-line text-xs text-muted">
           <span className="font-mono tabular-nums">
             Mostrando {page * pageSize + 1}–{Math.min((page + 1) * pageSize, filtered.length)} de{' '}
             {filtered.length.toLocaleString('es-ES')} partidas
@@ -381,7 +381,7 @@ export const GamesTable: React.FC<GamesTableProps> = ({
               type="button"
               disabled={page === 0}
               onClick={() => setPage((p) => Math.max(0, p - 1))}
-              className="px-3 py-1.5 rounded-lg bg-[#151b19] border border-[#f4d8cd]/15 text-[#f4d8cd] disabled:opacity-40 hover:bg-[#1c2321]"
+              className="px-3 py-1.5 rounded-lg bg-well border border-line text-ink disabled:opacity-40 hover:bg-line"
             >
               Anterior
             </button>
@@ -392,7 +392,7 @@ export const GamesTable: React.FC<GamesTableProps> = ({
               type="button"
               disabled={page + 1 >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
-              className="px-3 py-1.5 rounded-lg bg-[#151b19] border border-[#f4d8cd]/15 text-[#f4d8cd] disabled:opacity-40 hover:bg-[#1c2321]"
+              className="px-3 py-1.5 rounded-lg bg-well border border-line text-ink disabled:opacity-40 hover:bg-line"
             >
               Siguiente
             </button>

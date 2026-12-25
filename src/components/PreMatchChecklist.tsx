@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Copy, ArrowUpRight, RotateCcw, Swords } from 'lucide-react';
+import { Check, Copy, RotateCcw, Swords } from 'lucide-react';
 import type {
   OpeningSummary,
   PlayerProfile,
@@ -58,7 +58,7 @@ export const PreMatchChecklist: React.FC<PreMatchChecklistProps> = ({
         category: 'openings',
         severity: 'target',
         title: `Si llevas Blancas: busca ${target.eco} · ${target.name}`,
-        detail: `${name} con Negras solo logra un ${target.scoreRate.toFixed(1)}% aquí (${target.wins}V-${target.draws}E-${target.losses}D en ${target.games} partidas).`,
+        detail: `${name} con Negras solo logra un ${target.scoreRate.toFixed(1)}% aquí (${target.wins}V-${target.draws}T-${target.losses}D en ${target.games} partidas).`,
         openingRef: target,
       });
     } else {
@@ -79,7 +79,7 @@ export const PreMatchChecklist: React.FC<PreMatchChecklistProps> = ({
         category: 'openings',
         severity: 'target',
         title: `Si llevas Negras: llévalo hacia ${target.eco} · ${target.name}`,
-        detail: `${name} con Blancas cae al ${target.scoreRate.toFixed(1)}% de efectividad en esta línea (${target.wins}V-${target.draws}E-${target.losses}D).`,
+        detail: `${name} con Blancas cae al ${target.scoreRate.toFixed(1)}% de efectividad en esta línea (${target.wins}V-${target.draws}T-${target.losses}D).`,
         openingRef: target,
       });
     } else {
@@ -142,8 +142,8 @@ export const PreMatchChecklist: React.FC<PreMatchChecklistProps> = ({
     const tiltDetail =
       td.deltaPct !== null && td.postLossScoreRate !== null
         ? td.deltaPct <= -1
-          ? `Su efectividad baja del ${td.baselineNoPriorLossRate.toFixed(1)}% al ${td.postLossScoreRate.toFixed(1)}% (${td.deltaPct.toFixed(1)} pts) ${scopeText} (${td.postLossWins}V-${td.postLossDraws}E-${td.postLossLosses}D; racha máx. en sesión: ${td.maxSessionLossStreak}D).`
-          : `Mantiene un ${td.postLossScoreRate.toFixed(1)}% tras derrota frente al ${td.baselineNoPriorLossRate.toFixed(1)}% sin derrota previa ${scopeText} (${td.postLossWins}V-${td.postLossDraws}E-${td.postLossLosses}D; peor racha global: ${metrics.maxLossStreak}D).`
+          ? `Su efectividad baja del ${td.baselineNoPriorLossRate.toFixed(1)}% al ${td.postLossScoreRate.toFixed(1)}% (${td.deltaPct.toFixed(1)} pts) ${scopeText} (${td.postLossWins}V-${td.postLossDraws}T-${td.postLossLosses}D; racha máx. en sesión: ${td.maxSessionLossStreak}D).`
+          : `Mantiene un ${td.postLossScoreRate.toFixed(1)}% tras derrota frente al ${td.baselineNoPriorLossRate.toFixed(1)}% sin derrota previa ${scopeText} (${td.postLossWins}V-${td.postLossDraws}T-${td.postLossLosses}D; peor racha global: ${metrics.maxLossStreak}D).`
         : `Muestra reducida tras derrota (${td.postLossGames} partidas); peor racha registrada: ${metrics.maxLossStreak} derrotas seguidas.`;
 
     list.push({
@@ -223,10 +223,10 @@ export const PreMatchChecklist: React.FC<PreMatchChecklistProps> = ({
     const isChecked = Boolean(checkedIds[item.id]);
     const indicatorColor =
       item.severity === 'target'
-        ? 'text-[#edb183]'
+        ? 'text-felt'
         : item.severity === 'warning'
-        ? 'text-[#f15152]'
-        : 'text-[#f4d8cd]/65';
+        ? 'text-flag'
+        : 'text-muted';
 
     return (
       <div
@@ -243,8 +243,8 @@ export const PreMatchChecklist: React.FC<PreMatchChecklistProps> = ({
             onClick={() => toggleItem(item.id)}
             className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
               isChecked
-                ? 'bg-[#edb183] border-[#edb183] text-[#1c2321]'
-                : 'bg-[#151b19] border-[#f4d8cd]/25 hover:border-[#e75a7c]'
+                ? 'bg-felt border-felt text-white'
+                : 'bg-well border-line hover:border-felt'
             }`}
             aria-label={`Marcar: ${item.title}`}
           >
@@ -256,7 +256,7 @@ export const PreMatchChecklist: React.FC<PreMatchChecklistProps> = ({
               type="button"
               onClick={() => toggleItem(item.id)}
               className={`text-left text-sm font-medium leading-snug ${
-                isChecked ? 'line-through text-[#f4d8cd]/60' : 'text-[#f4d8cd]'
+                isChecked ? 'line-through text-muted' : 'text-ink'
               }`}
             >
               <span className={`mr-1.5 font-mono text-xs ${indicatorColor}`}>
@@ -265,11 +265,10 @@ export const PreMatchChecklist: React.FC<PreMatchChecklistProps> = ({
                   : item.severity === 'warning'
                   ? 'Evitar'
                   : 'Nota'}
-                {' ·'}
               </span>
               {item.title}
             </button>
-            <p className="mt-1 text-xs text-[#f4d8cd]/65 leading-relaxed">{item.detail}</p>
+            <p className="mt-1 text-xs text-muted leading-relaxed">{item.detail}</p>
           </div>
         </div>
 
@@ -277,10 +276,9 @@ export const PreMatchChecklist: React.FC<PreMatchChecklistProps> = ({
           <button
             type="button"
             onClick={() => onExploreOpening(item.openingRef!)}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#1c2321] bg-[#e75a7c] hover:bg-[#f4d8cd] rounded-lg transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-felt bg-felt/10 hover:bg-felt/20 rounded-lg transition-colors whitespace-nowrap shrink-0"
           >
-            Estudio
-            <ArrowUpRight className="w-3.5 h-3.5" />
+            Ver en tablero
           </button>
         )}
       </div>
@@ -288,20 +286,20 @@ export const PreMatchChecklist: React.FC<PreMatchChecklistProps> = ({
   };
 
   return (
-    <section className="bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-6 flex flex-col gap-5">
+    <section className="bg-paper border border-line rounded-xl p-6 flex flex-col gap-5">
       {/* Header & Actions */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-[#f4d8cd]/12">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-line">
         <div>
           <div className="flex items-center gap-3 flex-wrap">
-            <h3 className="text-lg font-display font-semibold text-[#f4d8cd]">
-              Checklist pre-partida contra {profile.username}
+            <h3 className="text-lg font-display font-semibold text-ink">
+              Cómo ganarle a {profile.username}
             </h3>
-            <span className="text-xs font-mono tabular-nums text-[#edb183]">
-              {completedCount} / {items.length} completados
+            <span className="text-xs font-mono tabular-nums text-felt">
+              {completedCount} de {items.length} listos
             </span>
           </div>
-          <p className="text-xs text-[#f4d8cd]/65 mt-1">
-            Resumen táctico de sus debilidades en aperturas, reloj, psicología y hábitos antes de jugar.
+          <p className="text-xs text-muted mt-1">
+            Repasa estos puntos antes de jugar y marca los que ya tengas preparados.
           </p>
         </div>
 
@@ -310,7 +308,7 @@ export const PreMatchChecklist: React.FC<PreMatchChecklistProps> = ({
             <button
               type="button"
               onClick={() => setCheckedIds({})}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#f4d8cd]/80 bg-[#151b19] hover:bg-[#1c2321] border border-[#f4d8cd]/15 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-ink bg-well hover:bg-line border border-line rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Limpiar
@@ -319,10 +317,10 @@ export const PreMatchChecklist: React.FC<PreMatchChecklistProps> = ({
           <button
             type="button"
             onClick={handleCopyChecklist}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#f4d8cd] bg-[#151b19] hover:bg-[#1c2321] border border-[#f4d8cd]/15 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-ink bg-well hover:bg-line border border-line rounded-lg transition-colors whitespace-nowrap shrink-0"
           >
             {copied ? (
-              <Check className="w-3.5 h-3.5 text-[#edb183]" />
+              <Check className="w-3.5 h-3.5 text-felt" />
             ) : (
               <Copy className="w-3.5 h-3.5" />
             )}
@@ -332,10 +330,10 @@ export const PreMatchChecklist: React.FC<PreMatchChecklistProps> = ({
             <button
               type="button"
               onClick={onPlayTwin}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-[#1c2321] bg-[#edb183] hover:bg-[#f4d8cd] rounded-lg transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-felt hover:bg-felt-dark rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               <Swords className="w-3.5 h-3.5" />
-              Practicar vs Gemelo
+              Practicar contra su gemelo
             </button>
           )}
         </div>
@@ -344,19 +342,19 @@ export const PreMatchChecklist: React.FC<PreMatchChecklistProps> = ({
       {/* Two-Column Checklist Body */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         <div>
-          <h4 className="text-xs font-mono font-semibold text-[#edb183] pb-2 border-b border-[#f4d8cd]/12">
-            01. Debilidades en aperturas y preparación
+          <h4 className="text-base font-display font-semibold text-ink pb-2 border-b border-line">
+            En la apertura
           </h4>
-          <div className="divide-y divide-[#f4d8cd]/10">
+          <div className="divide-y divide-line">
             {openingItems.map(renderRow)}
           </div>
         </div>
 
         <div>
-          <h4 className="text-xs font-mono font-semibold text-[#e75a7c] pb-2 border-b border-[#f4d8cd]/12">
-            02. Reloj, psicología y hábitos de juego
+          <h4 className="text-base font-display font-semibold text-ink pb-2 border-b border-line">
+            Durante la partida
           </h4>
-          <div className="divide-y divide-[#f4d8cd]/10">
+          <div className="divide-y divide-line">
             {behaviorItems.map(renderRow)}
           </div>
         </div>

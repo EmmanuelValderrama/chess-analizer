@@ -7,6 +7,7 @@ import type {
   TreeMoveStat,
 } from '../types/chess';
 import { translateOpeningName } from './ecoNamesEs';
+import { extractSanTokens, getClockSeconds } from './pgnParse';
 
 export const INITIAL_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -34,69 +35,6 @@ export interface ParsedGameData {
   endPlayerClockSec?: number;
 }
 
-function parseClockComments(pgn: string): number[] {
-  const clocks: number[] = [];
-  const regex = /\[%clk\s+(\d+):(\d+):(\d+(?:\.\d+)?)\]/g;
-  let match: RegExpExecArray | null;
-  while ((match = regex.exec(pgn)) !== null) {
-    const h = Number(match[1]);
-    const m = Number(match[2]);
-    const s = Number(match[3]);
-    clocks.push(h * 3600 + m * 60 + s);
-  }
-  return clocks;
-}
-
-function extractSanTokensAndCount(pgn: string): { tokens: string[]; totalPlies: number } {
-  if (!pgn) return { tokens: [], totalPlies: 0 };
-
-  let body = pgn;
-  if (body.charCodeAt(0) === 91 /* '[' */) {
-    const dblLf = body.indexOf('\n\n');
-    const dblCrLf = body.indexOf('\r\n\r\n');
-    if (dblLf !== -1) {
-      body = body.slice(dblLf + 2);
-    } else if (dblCrLf !== -1) {
-      body = body.slice(dblCrLf + 4);
-    } else {
-      const lastBracket = body.lastIndexOf(']');
-      if (lastBracket !== -1) body = body.slice(lastBracket + 1);
-    }
-  }
-
-  // Fast path for plain space-separated moves (e.g. Lichess moves=true)
-  if (
-    !body.includes('{') &&
-    !body.includes('(') &&
-    !body.includes('.') &&
-    !body.includes('$')
-  ) {
-    const trimmed = body.trim();
-    if (!trimmed) return { tokens: [], totalPlies: 0 };
-    const tokens = trimmed.split(/\s+/);
-    const last = tokens[tokens.length - 1];
-    if (last === '1-0' || last === '0-1' || last === '1/2-1/2' || last === '*') {
-      tokens.pop();
-    }
-    return { tokens, totalPlies: tokens.length };
-  }
-
-  const cleaned = body
-    .replace(/\{[^}]*\}/g, ' ')
-    .replace(/\([^)]*\)/g, ' ')
-    .replace(/\$\d+/g, ' ')
-    .replace(/\d+\.+/g, ' ')
-    .replace(/1-0|0-1|1\/2-1\/2|\*/g, ' ')
-    .trim();
-
-  if (!cleaned) return { tokens: [], totalPlies: 0 };
-  const allTokens = cleaned.split(/\s+/).filter(Boolean);
-  return {
-    tokens: allTokens,
-    totalPlies: allTokens.length,
-  };
-}
-
 /**
  * Full-game PGN parser used on-demand when viewing a specific game in StudioWorkspace.
  */
@@ -108,12 +46,7 @@ export function parseSingleGameFullPgn(game: NormalizedGame): ParsedGameData {
     chess.loadPgn(game.pgn);
     const history = chess.history({ verbose: true });
 
-    let clockValues: number[] = [];
-    if (Array.isArray(game.clocks) && game.clocks.length > 0) {
-      clockValues = game.clocks.map((cs) => cs / 100);
-    } else if (game.pgn.includes('[%clk')) {
-      clockValues = parseClockComments(game.pgn);
-    }
+    const clockValues = getClockSeconds(game);
 
     let minPlayerClockSec: number | undefined;
     let endPlayerClockSec: number | undefined;
@@ -152,7 +85,7 @@ export function parseSingleGameFullPgn(game: NormalizedGame): ParsedGameData {
     };
   } catch {
     const fallbackChess = new Chess();
-    const { tokens } = extractSanTokensAndCount(game.pgn);
+    const tokens = extractSanTokens(game.pgn);
 
     for (let i = 0; i < tokens.length; i++) {
       try {
@@ -631,7 +564,7 @@ export function fastReplayMaterial(
  * designed to scale cleanly to 10,000+ games without lagging.
  */
 export function parseGameFastForAnalytics(game: NormalizedGame, maxOpeningPlies = 18): ParsedGameData {
-  const { tokens, totalPlies } = extractSanTokensAndCount(game.pgn);
+  const tokens = extractSanTokens(game.pgn);
   const parsedMoves: ParsedMoveStep[] = [];
 
   fastReplayTokens(tokens, maxOpeningPlies, (i, fenBefore, step) => {
@@ -646,12 +579,7 @@ export function parseGameFastForAnalytics(game: NormalizedGame, maxOpeningPlies 
     });
   });
 
-  let clockValues: number[] = [];
-  if (Array.isArray(game.clocks) && game.clocks.length > 0) {
-    clockValues = game.clocks.map((cs) => cs / 100);
-  } else if (game.pgn.includes('[%clk')) {
-    clockValues = parseClockComments(game.pgn);
-  }
+  const clockValues = getClockSeconds(game);
 
   let minPlayerClockSec: number | undefined;
   let endPlayerClockSec: number | undefined;
@@ -671,7 +599,7 @@ export function parseGameFastForAnalytics(game: NormalizedGame, maxOpeningPlies 
   return {
     gameId: game.id,
     moves: parsedMoves,
-    totalPlies: totalPlies || parsedMoves.length,
+    totalPlies: tokens.length,
     minPlayerClockSec,
     endPlayerClockSec,
   };
@@ -824,6 +752,19 @@ export function buildOpeningTree(
   return finalMap;
 }
 
+/**
+ * Puntuación (%) acercada a la media del jugador cuando hay pocas partidas, para que un
+ * 0% en 3 partidas no se ordene por delante de un 35% en 200.
+ */
+export function shrinkScoreRate(
+  scoreRate: number,
+  games: number,
+  baseRate: number,
+  priorGames = 10
+): number {
+  return (scoreRate * games + baseRate * priorGames) / (games + priorGames);
+}
+
 export function computeOpeningsSummary(
   games: NormalizedGame[],
   parsedMap: Map<string, ParsedGameData>
@@ -903,14 +844,18 @@ export function computeOpeningsSummary(
   const minSample = games.length >= 200 ? 5 : games.length >= 30 ? 3 : 2;
   const qualified = allSummaries.filter((o) => o.games >= minSample);
 
+  const totalPoints = allSummaries.reduce((sum, o) => sum + o.wins + 0.5 * o.draws, 0);
+  const baseRate = games.length > 0 ? (totalPoints / games.length) * 100 : 50;
+  const adjusted = (o: OpeningSummary) => shrinkScoreRate(o.scoreRate, o.games, baseRate);
+
   const weaknesses = [...qualified]
     .filter((o) => o.scoreRate < 50)
-    .sort((a, b) => a.scoreRate - b.scoreRate || b.games - a.games)
+    .sort((a, b) => adjusted(a) - adjusted(b) || b.games - a.games)
     .slice(0, 6);
 
   const strengths = [...qualified]
     .filter((o) => o.scoreRate >= 52)
-    .sort((a, b) => b.scoreRate - a.scoreRate || b.games - a.games)
+    .sort((a, b) => adjusted(b) - adjusted(a) || b.games - a.games)
     .slice(0, 6);
 
   return { white, black, weaknesses, strengths };

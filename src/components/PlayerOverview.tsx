@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ExternalLink,
-  ArrowUpRight,
   Clock,
   ShieldAlert,
   Target,
@@ -35,6 +34,14 @@ function formatHour12h(hour: number): string {
   const h12 = normalized % 12 === 0 ? 12 : normalized % 12;
   return `${h12} ${period}`;
 }
+
+const OVERVIEW_VIEWS = [
+  { id: 'plan', label: 'Cómo ganarle' },
+  { id: 'repertorio', label: 'Gambitos y cambios' },
+  { id: 'reloj', label: 'Reloj' },
+  { id: 'actividad', label: 'Elo y horarios' },
+  { id: 'rivales', label: 'Sus rivales' },
+] as const;
 
 const MONTH_NAMES_ES = [
   'Enero',
@@ -81,6 +88,57 @@ interface PlayerOverviewProps {
   onFilterGamesByOpponent: (opponentName: string) => void;
   onPlayTwin?: () => void;
   onOpenQuiz?: () => void;
+}
+
+function countryName(code: string): string {
+  if (code === 'XX') return 'Internacional';
+  try {
+    return new Intl.DisplayNames(['es'], { type: 'region' }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+function OpeningRow({
+  op,
+  tone,
+  onOpen,
+}: {
+  op: OpeningSummary;
+  tone: 'flag' | 'felt';
+  onOpen: (op: OpeningSummary) => void;
+}) {
+  return (
+    <div className="py-3 flex items-center justify-between gap-4">
+      <div className="min-w-0">
+        <div className="text-sm font-semibold text-ink">{op.name}</div>
+        <div className="mt-0.5 text-xs text-muted">
+          Tú con {op.color === 'white' ? 'Negras' : 'Blancas'}, {op.games} partidas ({op.eco})
+        </div>
+      </div>
+      <div className="flex items-center gap-3 shrink-0">
+        <div className="text-right">
+          <div
+            className={`text-base font-bold tabular-nums ${
+              tone === 'flag' ? 'text-flag' : 'text-felt'
+            }`}
+          >
+            {op.scoreRate.toFixed(0)}%
+          </div>
+          <div className="text-xs tabular-nums text-muted">
+            {op.wins}V {op.draws}T {op.losses}D
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => onOpen(op)}
+          className="px-2.5 py-1.5 text-xs font-semibold text-felt bg-felt/10 hover:bg-felt/20 rounded-lg transition-colors whitespace-nowrap"
+        >
+          Ver en tablero
+        </button>
+      </div>
+    </div>
+  );
 }
 
 export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
@@ -158,6 +216,7 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
     return { dayMap, months };
   }, [games]);
 
+  const [view, setView] = useState<(typeof OVERVIEW_VIEWS)[number]['id']>('plan');
   const [selectedMonthKey, setSelectedMonthKey] = useState<string>(
     () => monthlyCalendar.months[monthlyCalendar.months.length - 1]
   );
@@ -247,10 +306,10 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
     label: string;
     color: string;
   }> = [
-    { key: 'bullet', label: 'Bullet', color: '#f15152' },
-    { key: 'blitz', label: 'Blitz', color: '#edb183' },
-    { key: 'rapid', label: 'Rápidas', color: '#e75a7c' },
-    { key: 'classical', label: 'Clásicas', color: '#f4d8cd' },
+    { key: 'bullet', label: 'Bullet', color: '#b8352b' },
+    { key: 'blitz', label: 'Blitz', color: '#1f5c43' },
+    { key: 'rapid', label: 'Rápidas', color: '#c07f0c' },
+    { key: 'classical', label: 'Clásicas', color: '#3b6ea5' },
   ];
 
   const availableEloSpeeds = speedConfigs.filter(
@@ -343,7 +402,7 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
   return (
     <div className="flex flex-col gap-6">
       {/* Player Identity & Ratings Strip */}
-      <section className="bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-4 sm:p-6">
+      <section className="bg-paper border border-line rounded-xl p-4 sm:p-6">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 sm:gap-6">
           <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
             {profile.avatarUrl && !imgError ? (
@@ -352,10 +411,10 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
                 alt={`Avatar de ${profile.username}`}
                 referrerPolicy="no-referrer"
                 onError={() => setImgError(true)}
-                className="w-12 h-12 sm:w-16 sm:h-16 rounded-xl object-cover border border-[#f4d8cd]/20 shrink-0 bg-[#151b19]"
+                className="w-12 h-12 sm:w-16 sm:h-16 rounded-xl object-cover border border-line shrink-0 bg-well"
               />
             ) : (
-              <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-xl bg-[#151b19] border border-[#f4d8cd]/20 flex items-center justify-center text-base sm:text-xl font-display font-bold text-[#edb183] shrink-0">
+              <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-xl bg-well border border-line flex items-center justify-center text-base sm:text-xl font-display font-bold text-felt shrink-0">
                 {profile.username.slice(0, 2).toUpperCase()}
               </div>
             )}
@@ -363,20 +422,20 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
                 {profile.title && (
-                  <span className="font-mono text-xs font-semibold text-[#edb183]">
+                  <span className="font-mono text-xs font-semibold text-felt">
                     {profile.title}
                   </span>
                 )}
-                <h2 className="text-xl sm:text-2xl font-display font-bold text-[#f4d8cd] truncate">
+                <h2 className="text-xl sm:text-2xl font-display font-bold text-ink truncate">
                   {profile.username}
                 </h2>
               </div>
-              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#f4d8cd]/65">
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
                 <span>{profile.platform === 'chesscom' ? 'Chess.com' : 'Lichess'}</span>
                 {profile.countryCode && (
                   <>
                     <span aria-hidden="true">·</span>
-                    <span className="font-mono">{profile.countryCode}</span>
+                    <span>{countryName(profile.countryCode)}</span>
                   </>
                 )}
                 <span aria-hidden="true">·</span>
@@ -386,32 +445,30 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
                   href={profile.profileUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-[#edb183] hover:text-[#f4d8cd] transition-colors"
+                  className="inline-flex items-center gap-1 text-felt hover:text-ink transition-colors"
                 >
                   Perfil oficial
                   <ExternalLink className="w-3 h-3" />
                 </a>
               </div>
               {(onPlayTwin || onOpenQuiz || games.length > 0) && (
-                <div className="mt-3 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
+                <div className="mt-3 grid grid-cols-2 [&>*:first-child]:col-span-2 sm:flex sm:flex-wrap sm:items-center gap-2">
                   {onPlayTwin && (
                     <button
                       type="button"
                       onClick={onPlayTwin}
-                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 text-xs font-semibold text-[#1c2321] bg-[#e75a7c] hover:bg-[#f4d8cd] rounded-lg transition-colors whitespace-nowrap shrink-0"
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 text-xs font-semibold text-white bg-felt hover:bg-felt-dark rounded-lg transition-colors whitespace-nowrap shrink-0"
                     >
                       Jugar contra su gemelo
-                      <ArrowUpRight className="w-3.5 h-3.5" />
                     </button>
                   )}
                   {onOpenQuiz && (
                     <button
                       type="button"
                       onClick={onOpenQuiz}
-                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 text-xs font-semibold text-[#1c2321] bg-[#edb183] hover:bg-[#f4d8cd] rounded-lg transition-colors whitespace-nowrap shrink-0"
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 text-xs font-semibold text-felt bg-felt/10 hover:bg-felt/20 rounded-lg transition-colors whitespace-nowrap shrink-0"
                     >
-                      Quiz: Acierta la refutación
-                      <ArrowUpRight className="w-3.5 h-3.5" />
+                      Hacer el quiz
                     </button>
                   )}
                   {games.length > 0 && (
@@ -424,18 +481,18 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
                           window.setTimeout(() => setPgnExportedCount(null), 2500);
                         }
                       }}
-                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 text-xs font-semibold text-[#f4d8cd] bg-[#151b19] hover:bg-[#1c2321] border border-[#f4d8cd]/20 hover:border-[#edb183]/60 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 text-xs font-semibold text-ink bg-well hover:bg-line border border-line hover:border-felt/60 rounded-lg transition-colors whitespace-nowrap shrink-0"
                       title={`Descargar las ${games.length.toLocaleString('es-ES')} partidas cargadas de ${profile.username} en un archivo .pgn`}
                     >
                       {pgnExportedCount !== null ? (
                         <>
-                          <Check className="w-3.5 h-3.5 text-emerald-400" />
-                          PGN descargado ({pgnExportedCount.toLocaleString('es-ES')})
+                          <Check className="w-3.5 h-3.5 text-felt" />
+                          PGN descargado
                         </>
                       ) : (
                         <>
-                          <Download className="w-3.5 h-3.5 text-[#edb183]" />
-                          Descargar PGN ({games.length.toLocaleString('es-ES')})
+                          <Download className="w-3.5 h-3.5 text-felt" />
+                          Descargar PGN
                         </>
                       )}
                     </button>
@@ -445,19 +502,19 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 lg:gap-6 pt-4 lg:pt-0 border-t lg:border-t-0 lg:border-l border-[#f4d8cd]/12 lg:pl-6">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 lg:pt-0 border-t lg:border-t-0 lg:border-l border-line lg:pl-5">
             {ratingEntries.map((entry) => (
-              <div key={entry.key} className="min-w-[84px]">
-                <div className="text-xs text-[#f4d8cd]/65">{entry.label}</div>
-                <div className="mt-0.5 text-xl font-mono font-semibold tabular-nums text-[#f4d8cd]">
+              <div key={entry.key} className="min-w-[72px]">
+                <div className="text-xs text-muted">{entry.label}</div>
+                <div className="mt-0.5 text-xl font-mono font-semibold tabular-nums text-ink">
                   {entry.data?.rating ?? '—'}
                 </div>
                 {entry.data?.best ? (
-                  <div className="text-[11px] font-mono tabular-nums text-[#f4d8cd]/45">
+                  <div className="text-xs font-mono tabular-nums text-muted">
                     Máx {entry.data.best}
                   </div>
                 ) : entry.data?.games ? (
-                  <div className="text-[11px] font-mono tabular-nums text-[#f4d8cd]/45">
+                  <div className="text-xs font-mono tabular-nums text-muted">
                     {entry.data.games.toLocaleString('es-ES')} p.
                   </div>
                 ) : null}
@@ -467,31 +524,66 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
         </div>
       </section>
 
+      <div
+        role="tablist"
+        aria-label={`Informe de ${profile.username}`}
+        className="flex gap-1 overflow-x-auto no-scrollbar border-b border-line"
+      >
+        {OVERVIEW_VIEWS.map((v) => (
+          <button
+            key={v.id}
+            type="button"
+            role="tab"
+            aria-selected={view === v.id}
+            onClick={() => setView(v.id)}
+            className={`px-3 sm:px-4 py-2.5 -mb-px text-sm font-semibold border-b-[3px] whitespace-nowrap transition-colors ${
+              view === v.id
+                ? 'border-felt text-felt'
+                : 'border-transparent text-muted hover:text-ink'
+            }`}
+          >
+            {v.label}
+          </button>
+        ))}
+      </div>
+
+      {view === 'plan' && (
+        <>
+      {/* Pre-Match Tactical Checklist */}
+      <PreMatchChecklist
+        profile={profile}
+        metrics={metrics}
+        weaknesses={weaknesses}
+        strengths={strengths}
+        onExploreOpening={onExploreOpening}
+        onPlayTwin={onPlayTwin}
+      />
+
       {/* 4 Behavioral & Psychological Scouting Metrics */}
       <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-5 flex flex-col justify-between gap-3">
-          <div className="flex items-center justify-between text-xs text-[#f4d8cd]/65">
-            <span>Índice de previsibilidad</span>
-            <Target className="w-4 h-4 text-[#edb183]/70" />
+        <div className="bg-paper border border-line rounded-xl p-5 flex flex-col gap-3">
+          <div className="flex items-center justify-between text-xs text-muted">
+            <span>¿Es previsible?</span>
+            <Target className="w-4 h-4 text-felt" />
           </div>
           <div>
             <div className="flex items-baseline gap-2.5">
-              <span className="text-2xl font-mono font-bold tabular-nums text-[#f4d8cd]">
+              <span className="text-2xl font-mono font-bold tabular-nums text-ink">
                 {metrics.predictabilityScore}%
               </span>
               <span
                 className={`text-xs font-medium ${
                   metrics.predictabilityScore >= 62
-                    ? 'text-[#edb183]'
+                    ? 'text-felt'
                     : metrics.predictabilityScore >= 36
-                    ? 'text-[#e75a7c]'
-                    : 'text-[#f4d8cd]/80'
+                    ? 'text-felt'
+                    : 'text-ink'
                 }`}
               >
                 {metrics.predictabilityLabel}
               </span>
             </div>
-            <p className="mt-1.5 text-xs text-[#f4d8cd]/65 leading-relaxed">
+            <p className="mt-1.5 text-xs text-muted leading-relaxed">
               {metrics.predictabilityScore >= 62
                 ? 'Repite casi siempre las mismas líneas iniciales. Muy fácil preparar variantes concretas.'
                 : metrics.predictabilityScore >= 36
@@ -501,27 +593,27 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
           </div>
         </div>
 
-        <div className="bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-5 flex flex-col justify-between gap-2.5">
-          <div className="flex items-center justify-between text-xs text-[#f4d8cd]/65">
-            <span>Riesgo de tilt tras derrota</span>
-            <Flame className="w-4 h-4 text-[#e75a7c]/80" />
+        <div className="bg-paper border border-line rounded-xl p-5 flex flex-col gap-2.5">
+          <div className="flex items-center justify-between text-xs text-muted">
+            <span>¿Se hunde tras perder?</span>
+            <Flame className="w-4 h-4 text-felt" />
           </div>
           {(() => {
             const td = metrics.tiltDetails;
             const riskColor =
               metrics.tiltRisk === 'Alto'
-                ? 'text-[#f15152]'
+                ? 'text-flag'
                 : metrics.tiltRisk === 'Moderado'
-                ? 'text-[#edb183]'
-                : 'text-[#f4d8cd]';
+                ? 'text-felt'
+                : 'text-ink';
             const deltaColor =
               td.deltaPct === null
-                ? 'text-[#f4d8cd]/55'
+                ? 'text-muted'
                 : td.deltaPct <= -3.5
-                ? 'text-[#f15152]'
+                ? 'text-flag'
                 : td.deltaPct >= 0.5
-                ? 'text-[#edb183]'
-                : 'text-[#f4d8cd]/70';
+                ? 'text-felt'
+                : 'text-muted';
 
             return (
               <div className="space-y-2">
@@ -535,37 +627,37 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
                       {td.deltaPct.toFixed(1)} pts vs. normal
                     </span>
                   ) : (
-                    <span className="text-[11px] font-mono tabular-nums text-[#f4d8cd]/55">
+                    <span className="text-xs font-mono tabular-nums text-muted">
                       Muestra reducida ({td.postLossGames}p)
                     </span>
                   )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 bg-[#1c2321]/75 border border-[#f4d8cd]/10 rounded-lg px-2.5 py-1.5">
+                <div className="grid grid-cols-2 gap-2 bg-well border border-line rounded-lg px-2.5 py-1.5">
                   <div>
-                    <div className="text-[10px] text-[#f4d8cd]/55">Sin derrota previa</div>
-                    <div className="text-xs font-mono font-semibold tabular-nums text-[#f4d8cd]">
+                    <div className="text-xs text-muted">Sin derrota previa</div>
+                    <div className="text-xs font-mono font-semibold tabular-nums text-ink">
                       {td.baselineNoPriorLossRate.toFixed(1)}%
                     </div>
                   </div>
                   <div>
-                    <div className="text-[10px] text-[#f4d8cd]/55">
+                    <div className="text-xs text-muted">
                       Tras perder ({td.scope === 'session' ? 'sesión' : 'sig.'} · {td.postLossGames}p)
                     </div>
-                    <div className="text-xs font-mono font-semibold tabular-nums text-[#f4d8cd]">
+                    <div className="text-xs font-mono font-semibold tabular-nums text-ink">
                       {td.postLossScoreRate !== null ? `${td.postLossScoreRate.toFixed(1)}%` : '—'}
                     </div>
                   </div>
                 </div>
 
-                <p className="text-xs text-[#f4d8cd]/65 leading-relaxed">
+                <p className="text-xs text-muted leading-relaxed">
                   {td.postLossGames > 0 ? (
                     <>
-                      <span className="font-mono text-[#f4d8cd]/85">
-                        {td.postLossWins}V·{td.postLossDraws}E·{td.postLossLosses}D
+                      <span className="font-mono text-ink">
+                        {td.postLossWins}V·{td.postLossDraws}T·{td.postLossLosses}D
                       </span>{' '}
                       · Racha máx:{' '}
-                      <span className="font-mono text-[#f4d8cd]/85">
+                      <span className="font-mono text-ink">
                         {td.maxSessionLossStreak > 0
                           ? `${td.maxSessionLossStreak}D en sesión`
                           : `${metrics.maxLossStreak}D`}
@@ -593,21 +685,21 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
           })()}
         </div>
 
-        <div className="bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-5 flex flex-col justify-between gap-3">
-          <div className="flex items-center justify-between text-xs text-[#f4d8cd]/65">
-            <span>Presión de reloj (&le;15s)</span>
-            <Clock className="w-4 h-4 text-[#edb183]/70" />
+        <div className="bg-paper border border-line rounded-xl p-5 flex flex-col gap-3">
+          <div className="flex items-center justify-between text-xs text-muted">
+            <span>Partidas con 15 s o menos</span>
+            <Clock className="w-4 h-4 text-felt" />
           </div>
           <div>
             <div className="flex items-baseline gap-2.5">
-              <span className="text-2xl font-mono font-bold tabular-nums text-[#f4d8cd]">
+              <span className="text-2xl font-mono font-bold tabular-nums text-ink">
                 {metrics.clockTroubleRate.toFixed(0)}%
               </span>
-              <span className="text-xs text-[#f4d8cd]/65 font-mono tabular-nums">
+              <span className="text-xs text-muted font-mono tabular-nums">
                 {metrics.timeoutLosses} caídas por tiempo
               </span>
             </div>
-            <p className="mt-1.5 text-xs text-[#f4d8cd]/65 leading-relaxed">
+            <p className="mt-1.5 text-xs text-muted leading-relaxed">
               {metrics.clocksAnalyzedCount > 0
                 ? `Mide con qué frecuencia baja a 15 s o menos (${metrics.lowClockGamesCount} de ${metrics.clocksAnalyzedCount} partidas). Un valor alto indica que sufre en apuros de tiempo.`
                 : `Porcentaje de derrotas por tiempo (${metrics.timeoutLosses} perdidas y ${metrics.timeoutWins} ganadas así). Indica si suele quedarse sin segundos al final.`}
@@ -615,189 +707,94 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
           </div>
         </div>
 
-        <div className="bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-5 flex flex-col justify-between gap-3">
-          <div className="flex items-center justify-between text-xs text-[#f4d8cd]/65">
-            <span>Rendimiento de {profile.username} por color</span>
-            <ShieldAlert className="w-4 h-4 text-[#e75a7c]/80" />
+        <div className="bg-paper border border-line rounded-xl p-5 flex flex-col gap-3">
+          <div className="flex items-center justify-between text-xs text-muted">
+            <span>Puntos según su color</span>
+            <ShieldAlert className="w-4 h-4 text-felt" />
           </div>
           <div>
             <div className="flex items-baseline gap-4">
               <div>
-                <span className="text-xs text-[#f4d8cd]/65">Blancas </span>
-                <span className="text-xl font-mono font-bold tabular-nums text-[#f4d8cd]">
+                <span className="text-xs text-muted">Blancas </span>
+                <span className="text-xl font-mono font-bold tabular-nums text-ink">
                   {metrics.whiteScoreRate.toFixed(1)}%
                 </span>
               </div>
               <div>
-                <span className="text-xs text-[#f4d8cd]/65">Negras </span>
-                <span className="text-xl font-mono font-bold tabular-nums text-[#f4d8cd]">
+                <span className="text-xs text-muted">Negras </span>
+                <span className="text-xl font-mono font-bold tabular-nums text-ink">
                   {metrics.blackScoreRate.toFixed(1)}%
                 </span>
               </div>
             </div>
-            <p className="mt-1.5 text-xs text-[#f4d8cd]/65 leading-relaxed">
+            <p className="mt-1.5 text-xs text-muted leading-relaxed">
               Duración media de sus partidas:{' '}
-              <span className="font-mono text-[#f4d8cd]">{metrics.avgMovesPerGame}</span> jugadas ({metrics.whiteGames}B / {metrics.blackGames}N).
+              <span className="font-mono text-ink">{metrics.avgMovesPerGame}</span> jugadas ({metrics.whiteGames}B / {metrics.blackGames}N).
             </p>
           </div>
         </div>
       </section>
 
-      {/* Pre-Match Tactical Checklist */}
-      <PreMatchChecklist
-        profile={profile}
-        metrics={metrics}
-        weaknesses={weaknesses}
-        strengths={strengths}
-        onExploreOpening={onExploreOpening}
-        onPlayTwin={onPlayTwin}
-      />
-
       {/* Strategic Preparation: Weaknesses to Exploit vs Strengths to Avoid */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-5">
-          <div className="flex items-center justify-between pb-3 border-b border-[#f4d8cd]/12">
+        <div className="bg-paper border border-line rounded-xl p-5">
+          <div className="flex items-center justify-between pb-3 border-b border-line">
             <div>
-              <h3 className="text-base font-display font-semibold text-[#f4d8cd]">
-                Puntos débiles a explotar
+              <h3 className="text-base font-display font-semibold text-ink">
+                Donde más falla: búscalo
               </h3>
-              <p className="text-xs text-[#f4d8cd]/65 mt-0.5">
-                Líneas donde <span className="text-[#f4d8cd] font-medium">{profile.username}</span>{' '}
-                puntúa peor (el % es suyo; si él juega con Negras, búscala tú con Blancas)
+              <p className="text-xs text-muted mt-0.5">
+                Líneas donde <span className="text-ink font-medium">{profile.username}</span>{' '}
+                puntúa peor. El porcentaje es suyo.
               </p>
             </div>
           </div>
 
           {weaknesses.length === 0 ? (
-            <p className="py-8 text-sm text-[#f4d8cd]/65 text-center">
+            <p className="py-8 text-sm text-muted text-center">
               Aún no hay suficientes repeticiones con &lt;50% de efectividad en esta muestra. Prueba ampliar a 150 partidas.
             </p>
           ) : (
-            <div className="divide-y divide-[#f4d8cd]/10 mt-1">
+            <div className="divide-y divide-line mt-1">
               {[...weakAsBlack.slice(0, 3), ...weakAsWhite.slice(0, 3)].slice(0, 5).map((op) => (
-                <div
-                  key={op.key}
-                  className="py-3 flex items-center justify-between gap-4"
-                >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#f4d8cd]/65">
-                      <span className="font-mono text-[#edb183]">{op.eco}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>
-                        {op.color === 'white'
-                          ? `${profile.username} con Blancas`
-                          : `${profile.username} con Negras`}
-                      </span>
-                      <span className="text-[#edb183]/90 font-medium">
-                        ({op.color === 'white' ? 'tú con Negras' : 'tú con Blancas'})
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-mono tabular-nums">{op.games} p.</span>
-                    </div>
-                    <div className="text-sm font-medium text-[#f4d8cd] truncate mt-0.5">
-                      {op.name}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-3 shrink-0">
-                    <div
-                      className="text-right"
-                      title={`Rendimiento de ${profile.username}: ${op.wins} victorias, ${op.draws} tablas, ${op.losses} derrotas`}
-                    >
-                      <div className="text-sm font-mono font-semibold tabular-nums text-[#f15152]">
-                        {op.scoreRate.toFixed(1)}%
-                      </div>
-                      <div className="text-[11px] font-mono tabular-nums text-[#f4d8cd]/50">
-                        {op.wins}V-{op.draws}E-{op.losses}D ({profile.username})
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => onExploreOpening(op)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#1c2321] bg-[#e75a7c] hover:bg-[#f4d8cd] rounded-lg transition-colors whitespace-nowrap shrink-0"
-                    >
-                      Estudio
-                      <ArrowUpRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
+                <OpeningRow key={op.key} op={op} tone="flag" onOpen={onExploreOpening} />
               ))}
             </div>
           )}
         </div>
 
-        <div className="bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-5">
-          <div className="flex items-center justify-between pb-3 border-b border-[#f4d8cd]/12">
+        <div className="bg-paper border border-line rounded-xl p-5">
+          <div className="flex items-center justify-between pb-3 border-b border-line">
             <div>
-              <h3 className="text-base font-display font-semibold text-[#f4d8cd]">
-                Sus armas más peligrosas (evitar)
+              <h3 className="text-base font-display font-semibold text-ink">
+                Lo que mejor juega: evítalo
               </h3>
-              <p className="text-xs text-[#f4d8cd]/65 mt-0.5">
-                Esquemas donde <span className="text-[#f4d8cd] font-medium">{profile.username}</span>{' '}
-                domina (evítalos cuando te toque el color opuesto)
+              <p className="text-xs text-muted mt-0.5">
+                Aperturas donde <span className="text-ink font-medium">{profile.username}</span>{' '}
+                domina
               </p>
             </div>
           </div>
 
           {strengths.length === 0 ? (
-            <p className="py-8 text-sm text-[#f4d8cd]/65 text-center">
+            <p className="py-8 text-sm text-muted text-center">
               Sin aperturas destacadas por encima del 52% con muestra mínima suficiente.
             </p>
           ) : (
-            <div className="divide-y divide-[#f4d8cd]/10 mt-1">
+            <div className="divide-y divide-line mt-1">
               {strengths.slice(0, 5).map((op) => (
-                <div
-                  key={op.key}
-                  className="py-3 flex items-center justify-between gap-4"
-                >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#f4d8cd]/65">
-                      <span className="font-mono text-[#edb183]">{op.eco}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>
-                        {op.color === 'white'
-                          ? `${profile.username} con Blancas`
-                          : `${profile.username} con Negras`}
-                      </span>
-                      <span className="text-[#e75a7c] font-medium">
-                        ({op.color === 'white' ? 'tú con Negras' : 'tú con Blancas'})
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-mono tabular-nums">{op.games} p.</span>
-                    </div>
-                    <div className="text-sm font-medium text-[#f4d8cd] truncate mt-0.5">
-                      {op.name}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-3 shrink-0">
-                    <div
-                      className="text-right"
-                      title={`Rendimiento de ${profile.username}: ${op.wins} victorias, ${op.draws} tablas, ${op.losses} derrotas`}
-                    >
-                      <div className="text-sm font-mono font-semibold tabular-nums text-[#edb183]">
-                        {op.scoreRate.toFixed(1)}%
-                      </div>
-                      <div className="text-[11px] font-mono tabular-nums text-[#f4d8cd]/50">
-                        {op.wins}V-{op.draws}E-{op.losses}D ({profile.username})
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => onExploreOpening(op)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#f4d8cd] bg-[#151b19] hover:bg-[#1c2321] border border-[#f4d8cd]/15 rounded-lg transition-colors whitespace-nowrap shrink-0"
-                    >
-                      Revisar
-                      <ArrowUpRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
+                <OpeningRow key={op.key} op={op} tone="felt" onOpen={onExploreOpening} />
               ))}
             </div>
           )}
         </div>
       </section>
 
+        </>
+      )}
+
+      {view === 'repertorio' && (
+        <>
       {/* Gambits & Traps Used / Suffered */}
       <GambitsTrapsPanel
         playerUsername={profile.username}
@@ -813,6 +810,11 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
         onExploreOpening={onExploreOpening}
       />
 
+        </>
+      )}
+
+      {view === 'reloj' && (
+        <>
       {/* Detailed Time Management & Impulsivity */}
       <TimeManagementPanel
         playerUsername={profile.username}
@@ -820,6 +822,11 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
         analyzing={timeAnalyzing}
       />
 
+        </>
+      )}
+
+      {view === 'rivales' && (
+        <>
       {/* Frequent Opponents Head-to-Head */}
       <FrequentOpponentsPanel
         playerUsername={profile.username}
@@ -830,15 +837,20 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
         onFilterGamesByOpponent={onFilterGamesByOpponent}
       />
 
+        </>
+      )}
+
+      {view === 'actividad' && (
+        <>
       {/* Elo Trajectory & Terminations */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-7 bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-5 flex flex-col justify-between gap-3">
+        <div className="lg:col-span-7 bg-paper border border-line rounded-xl p-5 flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-display font-semibold text-[#f4d8cd]">
+              <h3 className="text-sm font-display font-semibold text-ink">
                 Tendencia de Elo por velocidad
               </h3>
-              <p className="text-[11px] text-[#f4d8cd]/55 mt-0.5">
+              <p className="text-xs text-muted mt-0.5">
                 {activeEloView === 'all'
                   ? 'Comparativa de todos los ritmos en la muestra'
                   : `Evolución en ${speedConfigs.find((s) => s.key === activeEloView)?.label || ''}`}
@@ -846,14 +858,14 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
             </div>
 
             {availableEloSpeeds.length > 1 && (
-              <div className="flex items-center gap-0.5 p-0.5 bg-[#151b19] rounded-md border border-[#f4d8cd]/10">
+              <div className="flex items-center gap-0.5 p-0.5 bg-well rounded-md border border-line">
                 <button
                   type="button"
                   onClick={() => setEloSpeedView('all')}
-                  className={`px-2 py-1 text-[11px] font-semibold rounded transition-colors whitespace-nowrap ${
+                  className={`px-2 py-1 text-xs font-semibold rounded transition-colors whitespace-nowrap ${
                     activeEloView === 'all'
-                      ? 'bg-[#e75a7c] text-[#1c2321]'
-                      : 'text-[#f4d8cd]/65 hover:text-[#f4d8cd]'
+                      ? 'bg-felt text-white'
+                      : 'text-muted hover:text-ink'
                   }`}
                 >
                   Todas
@@ -863,10 +875,10 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
                     key={sp.key}
                     type="button"
                     onClick={() => setEloSpeedView(sp.key)}
-                    className={`px-2 py-1 text-[11px] font-semibold rounded transition-colors whitespace-nowrap ${
+                    className={`px-2 py-1 text-xs font-semibold rounded transition-colors whitespace-nowrap ${
                       activeEloView === sp.key
-                        ? 'bg-[#edb183] text-[#1c2321]'
-                        : 'text-[#f4d8cd]/65 hover:text-[#f4d8cd]'
+                        ? 'bg-felt text-white'
+                        : 'text-muted hover:text-ink'
                     }`}
                   >
                     {sp.label}
@@ -888,7 +900,7 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
                     y1={16}
                     x2={chartWidth - 12}
                     y2={16}
-                    stroke="rgba(244,216,205,0.10)"
+                    stroke="rgba(23,40,31,0.10)"
                     strokeDasharray="3 3"
                   />
                   <line
@@ -896,7 +908,7 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
                     y1={chartHeight / 2}
                     x2={chartWidth - 12}
                     y2={chartHeight / 2}
-                    stroke="rgba(244,216,205,0.08)"
+                    stroke="rgba(23,40,31,0.08)"
                     strokeDasharray="3 3"
                   />
                   <line
@@ -904,14 +916,14 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
                     y1={chartHeight - 16}
                     x2={chartWidth - 12}
                     y2={chartHeight - 16}
-                    stroke="rgba(244,216,205,0.14)"
+                    stroke="rgba(23,40,31,0.14)"
                     strokeDasharray="3 3"
                   />
 
                   <text
                     x="12"
                     y="12"
-                    fill="rgba(244,216,205,0.45)"
+                    fill="rgba(23,40,31,0.45)"
                     fontSize="10"
                     fontFamily="monospace"
                   >
@@ -920,7 +932,7 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
                   <text
                     x="12"
                     y={chartHeight - 3}
-                    fill="rgba(244,216,205,0.45)"
+                    fill="rgba(23,40,31,0.45)"
                     fontSize="10"
                     fontFamily="monospace"
                   >
@@ -952,7 +964,7 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
                 </svg>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-[#f4d8cd]/10">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-line">
                 {availableEloSpeeds.map((sp) => {
                   const pts = metrics.ratingTrendBySpeed[sp.key];
                   const first = pts[0]?.rating ?? 0;
@@ -969,27 +981,27 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
                       }
                       className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border text-left transition-colors ${
                         isFocused
-                          ? 'bg-[#151b19] border-[#edb183]/45'
-                          : 'bg-[#151b19]/60 border-[#f4d8cd]/8 hover:border-[#f4d8cd]/20'
+                          ? 'bg-well border-felt/45'
+                          : 'bg-well border-line hover:border-line'
                       }`}
                     >
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#f4d8cd]/85 truncate">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ink truncate">
                         <span
                           className="w-2 h-2 rounded-full shrink-0"
                           style={{ backgroundColor: sp.color }}
                         />
                         {sp.label}
                       </span>
-                      <span className="font-mono text-[11px] tabular-nums shrink-0">
-                        <span className="text-[#f4d8cd]">{last}</span>
+                      <span className="font-mono text-xs tabular-nums shrink-0">
+                        <span className="text-ink">{last}</span>
                         {pts.length > 1 && (
                           <span
                             className={`ml-1 ${
                               diff > 0
-                                ? 'text-[#edb183]'
+                                ? 'text-felt'
                                 : diff < 0
-                                ? 'text-[#f15152]'
-                                : 'text-[#f4d8cd]/50'
+                                ? 'text-flag'
+                                : 'text-muted'
                             }`}
                           >
                             {diff > 0 ? `+${diff}` : diff}
@@ -1002,46 +1014,46 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
               </div>
             </>
           ) : (
-            <div className="h-36 flex items-center justify-center text-xs text-[#f4d8cd]/50">
+            <div className="h-36 flex items-center justify-center text-xs text-muted">
               Datos de Elo insuficientes.
             </div>
           )}
         </div>
 
-        <div className="lg:col-span-5 bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-5 flex flex-col justify-between">
+        <div className="lg:col-span-5 bg-paper border border-line rounded-xl p-5 flex flex-col">
           <div>
-            <h3 className="text-sm font-display font-semibold text-[#f4d8cd] mb-1">
+            <h3 className="text-sm font-display font-semibold text-ink mb-1">
               Finalización de partidas
             </h3>
-            <p className="text-[11px] text-[#f4d8cd]/55 mb-4">
+            <p className="text-xs text-muted mb-4">
               Desglose de victorias y derrotas de {profile.username} según el desenlace
             </p>
           </div>
-          <div className="space-y-3 text-xs">
+          <div className="space-y-5 text-sm">
             <div className="flex items-center justify-between">
-              <span className="text-[#f4d8cd]/65">Mate (V / D)</span>
-              <span className="font-mono tabular-nums text-[#f4d8cd]">
-                <span className="text-[#edb183]">{term.checkmateWins}</span> /{' '}
-                <span className="text-[#f15152]">{term.checkmateLosses}</span>
+              <span className="text-muted">Mate (V / D)</span>
+              <span className="font-mono tabular-nums text-ink">
+                <span className="text-felt">{term.checkmateWins}</span> /{' '}
+                <span className="text-flag">{term.checkmateLosses}</span>
               </span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-[#f4d8cd]/65">Abandono (V / D)</span>
-              <span className="font-mono tabular-nums text-[#f4d8cd]">
-                <span className="text-[#edb183]">{term.resignWins}</span> /{' '}
-                <span className="text-[#f15152]">{term.resignLosses}</span>
+              <span className="text-muted">Abandono (V / D)</span>
+              <span className="font-mono tabular-nums text-ink">
+                <span className="text-felt">{term.resignWins}</span> /{' '}
+                <span className="text-flag">{term.resignLosses}</span>
               </span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-[#f4d8cd]/65">Por tiempo (V / D)</span>
-              <span className="font-mono tabular-nums text-[#f4d8cd]">
-                <span className="text-[#edb183]">{term.timeoutWins}</span> /{' '}
-                <span className="text-[#f15152]">{term.timeoutLosses}</span>
+              <span className="text-muted">Por tiempo (V / D)</span>
+              <span className="font-mono tabular-nums text-ink">
+                <span className="text-felt">{term.timeoutWins}</span> /{' '}
+                <span className="text-flag">{term.timeoutLosses}</span>
               </span>
             </div>
-            <div className="flex items-center justify-between pt-3 border-t border-[#f4d8cd]/12">
-              <span className="text-[#f4d8cd]/65">Total V / E / D</span>
-              <span className="font-mono tabular-nums text-[#f4d8cd] font-semibold">
+            <div className="flex items-center justify-between pt-3 border-t border-line">
+              <span className="text-muted">Total V / T / D</span>
+              <span className="font-mono tabular-nums text-ink font-semibold">
                 {totalWins} / {term.draws} / {totalLosses}
               </span>
             </div>
@@ -1051,18 +1063,18 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
 
       {/* Weekday & Hourly Activity */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-6 bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-5 flex flex-col justify-between gap-4">
+        <div className="lg:col-span-6 bg-paper border border-line rounded-xl p-5 flex flex-col justify-between gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-display font-semibold text-[#f4d8cd]">
+              <h3 className="text-sm font-display font-semibold text-ink">
                 Actividad por día de la semana
               </h3>
-              <p className="text-[11px] text-[#f4d8cd]/55 mt-0.5">
+              <p className="text-xs text-muted mt-0.5">
                 Días con mayor volumen de partidas y efectividad de {profile.username}
               </p>
             </div>
             {mostActiveWeekday && mostActiveWeekday.games > 0 && (
-              <span className="text-xs font-mono tabular-nums text-[#edb183]">
+              <span className="text-xs font-mono tabular-nums text-felt">
                 Pico: {mostActiveWeekday.fullLabel} ({mostActiveWeekday.games} p.)
               </span>
             )}
@@ -1075,39 +1087,39 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
               const isPeak = mostActiveWeekday?.day === day.day && day.games > 0;
               const barColor =
                 day.games === 0
-                  ? 'bg-[#151b19]'
+                  ? 'bg-well'
                   : day.scoreRate >= 55
-                  ? 'bg-[#edb183]'
+                  ? 'bg-felt'
                   : day.scoreRate < 45
-                  ? 'bg-[#f15152]'
-                  : 'bg-[#e75a7c]';
+                  ? 'bg-flag'
+                  : 'bg-felt';
 
               return (
                 <div
                   key={day.day}
                   className="flex flex-col items-center justify-end h-full gap-1.5"
-                  title={`${day.fullLabel}: ${day.games} partidas (${day.wins}V-${day.draws}E-${day.losses}D · ${day.scoreRate.toFixed(0)}% pts)`}
+                  title={`${day.fullLabel}: ${day.games} partidas (${day.wins}V-${day.draws}T-${day.losses}D · ${day.scoreRate.toFixed(0)}% pts)`}
                 >
-                  <span className="text-[10px] font-mono tabular-nums text-[#f4d8cd]/70">
+                  <span className="text-xs font-mono tabular-nums text-muted">
                     {day.games > 0 ? day.games : '0'}
                   </span>
                   <div className="w-full flex-1 flex items-end">
                     <div
                       style={{ height: `${heightPct}%` }}
                       className={`w-full rounded-t-sm transition-all ${barColor} ${
-                        isPeak ? 'ring-1 ring-[#f4d8cd]/65' : ''
+                        isPeak ? 'ring-1 ring-line' : ''
                       }`}
                     />
                   </div>
                   <div className="text-center">
                     <div
-                      className={`text-[10px] sm:text-[11px] font-medium ${
-                        isPeak ? 'text-[#edb183]' : 'text-[#f4d8cd]/80'
+                      className={`text-xs sm:text-xs font-medium ${
+                        isPeak ? 'text-felt' : 'text-ink'
                       }`}
                     >
                       {day.label}
                     </div>
-                    <div className="text-[9px] sm:text-[10px] font-mono tabular-nums text-[#f4d8cd]/45">
+                    <div className="text-xs sm:text-xs font-mono tabular-nums text-muted">
                       {day.games > 0 ? `${Math.round(day.scoreRate)}%` : '—'}
                     </div>
                   </div>
@@ -1116,15 +1128,15 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
             })}
           </div>
 
-          <div className="pt-3 border-t border-[#f4d8cd]/10 flex flex-wrap items-center justify-between gap-2 text-xs text-[#f4d8cd]/70">
+          <div className="pt-3 border-t border-line flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
             <span>
               Fin de semana (Sáb–Dom):{' '}
-              <strong className="font-mono text-[#f4d8cd]">{weekendPct}%</strong> de sus partidas
+              <strong className="font-mono text-ink">{weekendPct}%</strong> de sus partidas
             </span>
             {bestWeekday && (
               <span>
                 Mejor rendimiento:{' '}
-                <strong className="text-[#edb183]">
+                <strong className="text-felt">
                   {bestWeekday.fullLabel} ({bestWeekday.scoreRate.toFixed(0)}%)
                 </strong>
               </span>
@@ -1132,17 +1144,17 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
           </div>
         </div>
 
-        <div className="lg:col-span-6 bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-4 sm:p-5 flex flex-col justify-between gap-4">
+        <div className="lg:col-span-6 bg-paper border border-line rounded-xl p-4 sm:p-5 flex flex-col justify-between gap-4">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-display font-semibold text-[#f4d8cd]">
+              <h3 className="text-sm font-display font-semibold text-ink">
                 Actividad por hora (local)
               </h3>
-              <p className="text-[11px] text-[#f4d8cd]/55 mt-0.5">
+              <p className="text-xs text-muted mt-0.5">
                 Franjas horarias donde más juega y rinde {profile.username}
               </p>
             </div>
-            <span className="text-xs text-[#f4d8cd]/60 font-mono shrink-0">12 AM – 11 PM</span>
+            <span className="text-xs text-muted font-mono shrink-0">12 AM – 11 PM</span>
           </div>
           <div>
             <div className="h-36 flex items-end gap-0.5 sm:gap-1 pt-4">
@@ -1151,12 +1163,12 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
                   bucket.games > 0 ? Math.max(12, (bucket.games / maxHourGames) * 100) : 4;
                 const barColor =
                   bucket.games === 0
-                    ? 'bg-[#151b19]'
+                    ? 'bg-well'
                     : bucket.scoreRate >= 55
-                    ? 'bg-emerald-500'
+                    ? 'bg-win'
                     : bucket.scoreRate < 45
-                    ? 'bg-red-500'
-                    : 'bg-yellow-400';
+                    ? 'bg-loss'
+                    : 'bg-draw';
 
                 return (
                   <div
@@ -1172,7 +1184,7 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
                 );
               })}
             </div>
-            <div className="mt-1.5 flex justify-between text-[10px] font-mono text-[#f4d8cd]/45">
+            <div className="mt-1.5 flex justify-between text-xs font-mono text-muted">
               <span>12 AM</span>
               <span>6 AM</span>
               <span>12 PM</span>
@@ -1181,17 +1193,17 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
             </div>
           </div>
 
-          <div className="pt-3 border-t border-[#f4d8cd]/10 flex flex-wrap items-center gap-4 text-[11px] text-[#f4d8cd]/60">
+          <div className="pt-3 border-t border-line flex flex-wrap items-center gap-4 text-xs text-muted">
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500" />
+              <span className="w-2.5 h-2.5 rounded-sm bg-win" />
               &ge;55% pts
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-sm bg-yellow-400" />
+              <span className="w-2.5 h-2.5 rounded-sm bg-draw" />
               45–54% pts
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-sm bg-red-500" />
+              <span className="w-2.5 h-2.5 rounded-sm bg-loss" />
               &lt;45% pts
             </span>
           </div>
@@ -1213,33 +1225,33 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
 
         const getSquareClass = (day: DailyActivityStat) => {
           if (day.games === 0) {
-            return 'bg-[#151b19] border-[#f4d8cd]/8 text-[#f4d8cd]/35 hover:border-[#f4d8cd]/25';
+            return 'bg-well border-line text-muted hover:border-line';
           }
           const ratio =
             activeMonthData.maxDayGames > 0 ? day.games / activeMonthData.maxDayGames : 0;
           if (ratio >= 0.75) {
-            return 'bg-emerald-400 border-emerald-200/80 text-[#0c1612]';
+            return 'bg-felt border-transparent text-white';
           }
           if (ratio >= 0.5) {
-            return 'bg-emerald-500/85 border-emerald-300/60 text-[#0c1612]';
+            return 'bg-felt/75 border-transparent text-white';
           }
           if (ratio >= 0.25) {
-            return 'bg-emerald-700/75 border-emerald-500/50 text-[#f4d8cd]';
+            return 'bg-felt/40 border-transparent text-ink';
           }
-          return 'bg-emerald-950/90 border-emerald-700/45 text-[#f4d8cd]';
+          return 'bg-felt/15 border-transparent text-ink';
         };
 
         return (
-          <section className="bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-4 sm:p-5 flex flex-col gap-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#f4d8cd]/10">
+          <section className="bg-paper border border-line rounded-xl p-4 sm:p-5 flex flex-col gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-line">
               <div>
                 <div className="flex items-center gap-2">
-                  <CalendarDays className="w-4 h-4 text-emerald-400" />
-                  <h3 className="text-sm font-display font-semibold text-[#f4d8cd]">
+                  <CalendarDays className="w-4 h-4 text-felt" />
+                  <h3 className="text-sm font-display font-semibold text-ink">
                     Actividad mensual día a día
                   </h3>
                 </div>
-                <p className="text-[11px] text-[#f4d8cd]/55 mt-0.5">
+                <p className="text-xs text-muted mt-0.5">
                   Cada cuadro muestra un día del mes de {profile.username}. Toca un día para ver su detalle.
                 </p>
               </div>
@@ -1255,7 +1267,7 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
                     }
                   }}
                   aria-label="Mes anterior"
-                  className="p-1.5 rounded-lg bg-[#151b19] border border-[#f4d8cd]/15 text-[#f4d8cd] hover:border-[#edb183]/50 disabled:opacity-35 transition-colors"
+                  className="p-1.5 rounded-lg bg-well border border-line text-ink hover:border-felt/50 disabled:opacity-35 transition-colors"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
@@ -1267,7 +1279,7 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
                     setSelectedDayKey(null);
                   }}
                   aria-label="Seleccionar mes"
-                  className="px-3 py-1.5 text-xs font-semibold bg-[#151b19] border border-[#f4d8cd]/15 rounded-lg text-[#f4d8cd] focus:outline-none focus:border-[#e75a7c]"
+                  className="px-3 py-1.5 text-xs font-semibold bg-well border border-line rounded-lg text-ink focus:outline-none focus:border-felt"
                 >
                   {[...monthlyCalendar.months].reverse().map((mk) => {
                     const [yy, mm] = mk.split('-');
@@ -1289,7 +1301,7 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
                     }
                   }}
                   aria-label="Mes siguiente"
-                  className="p-1.5 rounded-lg bg-[#151b19] border border-[#f4d8cd]/15 text-[#f4d8cd] hover:border-[#edb183]/50 disabled:opacity-35 transition-colors"
+                  className="p-1.5 rounded-lg bg-well border border-line text-ink hover:border-felt/50 disabled:opacity-35 transition-colors"
                 >
                   <ChevronRight className="w-4 h-4" />
                 </button>
@@ -1298,27 +1310,27 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
 
             {/* Monthly KPIs */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-              <div className="bg-[#151b19]/75 border border-[#f4d8cd]/10 rounded-lg px-3 py-2">
-                <div className="text-[11px] text-[#f4d8cd]/55">Partidas en {MONTH_NAMES_ES[activeMonthData.monthIndex]}</div>
-                <div className="font-mono font-bold text-sm sm:text-base tabular-nums text-[#f4d8cd] mt-0.5">
+              <div className="bg-well border border-line rounded-lg px-3 py-2">
+                <div className="text-xs text-muted">Partidas en {MONTH_NAMES_ES[activeMonthData.monthIndex]}</div>
+                <div className="font-mono font-bold text-sm sm:text-base tabular-nums text-ink mt-0.5">
                   {activeMonthData.totalGames.toLocaleString('es-ES')}
                 </div>
               </div>
-              <div className="bg-[#151b19]/75 border border-[#f4d8cd]/10 rounded-lg px-3 py-2">
-                <div className="text-[11px] text-[#f4d8cd]/55">Días con actividad</div>
-                <div className="font-mono font-bold text-sm sm:text-base tabular-nums text-[#edb183] mt-0.5">
+              <div className="bg-well border border-line rounded-lg px-3 py-2">
+                <div className="text-xs text-muted">Días con actividad</div>
+                <div className="font-mono font-bold text-sm sm:text-base tabular-nums text-felt mt-0.5">
                   {activeMonthData.activeDays} / {activeMonthData.days.length}
                 </div>
               </div>
-              <div className="bg-[#151b19]/75 border border-[#f4d8cd]/10 rounded-lg px-3 py-2">
-                <div className="text-[11px] text-[#f4d8cd]/55">Balance del mes</div>
-                <div className="font-mono font-bold text-sm sm:text-base tabular-nums text-[#f4d8cd] mt-0.5">
-                  {activeMonthData.totalWins}V · {activeMonthData.totalDraws}E · {activeMonthData.totalLosses}D
+              <div className="bg-well border border-line rounded-lg px-3 py-2">
+                <div className="text-xs text-muted">Balance del mes</div>
+                <div className="font-mono font-bold text-sm sm:text-base tabular-nums text-ink mt-0.5">
+                  {activeMonthData.totalWins}V · {activeMonthData.totalDraws}T · {activeMonthData.totalLosses}D
                 </div>
               </div>
-              <div className="bg-[#151b19]/75 border border-[#f4d8cd]/10 rounded-lg px-3 py-2">
-                <div className="text-[11px] text-[#f4d8cd]/55">Día pico</div>
-                <div className="font-mono font-bold text-sm sm:text-base tabular-nums text-emerald-400 mt-0.5">
+              <div className="bg-well border border-line rounded-lg px-3 py-2">
+                <div className="text-xs text-muted">Día pico</div>
+                <div className="font-mono font-bold text-sm sm:text-base tabular-nums text-felt mt-0.5">
                   {activeMonthData.peakDay
                     ? `Día ${activeMonthData.peakDay.day} (${activeMonthData.peakDay.games} p.)`
                     : '—'}
@@ -1329,7 +1341,7 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
             {/* Weekday Header + Day Squares Grid */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
               <div className="lg:col-span-8">
-                <div className="grid grid-cols-7 gap-1 sm:gap-1.5 mb-1.5 text-center text-[10px] sm:text-[11px] font-medium text-[#f4d8cd]/55">
+                <div className="grid grid-cols-7 gap-1 sm:gap-1.5 mb-1.5 text-center text-xs sm:text-xs font-medium text-muted">
                   {WEEKDAY_SHORT_ES.map((wd) => (
                     <div key={wd}>{wd}</div>
                   ))}
@@ -1339,7 +1351,7 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
                   {Array.from({ length: activeMonthData.startOffset }, (_, idx) => (
                     <div
                       key={`empty-${idx}`}
-                      className="aspect-square rounded-md bg-[#151b19]/25 border border-transparent"
+                      className="aspect-square rounded-md bg-well border border-transparent"
                       aria-hidden="true"
                     />
                   ))}
@@ -1354,17 +1366,17 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
                         onMouseEnter={() => setSelectedDayKey(dayStat.dateKey)}
                         title={
                           dayStat.games > 0
-                            ? `${dayStat.day} de ${activeMonthData.label}: ${dayStat.games} partidas (${dayStat.wins}V-${dayStat.draws}E-${dayStat.losses}D · ${dayStat.scoreRate.toFixed(0)}%)`
+                            ? `${dayStat.day} de ${activeMonthData.label}: ${dayStat.games} partidas (${dayStat.wins}V-${dayStat.draws}T-${dayStat.losses}D · ${dayStat.scoreRate.toFixed(0)}%)`
                             : `${dayStat.day} de ${activeMonthData.label}: sin partidas`
                         }
                         className={`aspect-square rounded-md border p-1 sm:p-1.5 flex flex-col justify-between text-left transition-all focus:outline-none ${getSquareClass(
                           dayStat
                         )} ${isSelected ? 'ring-2 ring-white z-10' : ''}`}
                       >
-                        <span className="text-[9px] sm:text-[10px] font-mono leading-none opacity-80">
+                        <span className="text-xs sm:text-xs font-mono leading-none opacity-80">
                           {dayStat.day}
                         </span>
-                        <span className="self-end text-[10px] sm:text-xs font-mono font-bold tabular-nums leading-none">
+                        <span className="self-end text-xs sm:text-xs font-mono font-bold tabular-nums leading-none">
                           {dayStat.games > 0 ? dayStat.games : ''}
                         </span>
                       </button>
@@ -1376,12 +1388,12 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
               {/* Selected Day Detail + Intensity Legend */}
               <div className="lg:col-span-4 flex flex-col gap-3">
                 {displayedDay && (
-                  <div className="bg-[#151b19] border border-[#f4d8cd]/12 rounded-xl p-3.5 flex flex-col gap-2">
+                  <div className="bg-well border border-line rounded-xl p-3.5 flex flex-col gap-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-[#f4d8cd]">
+                      <span className="text-xs font-semibold text-ink">
                         {displayedDay.day} de {activeMonthData.label}
                       </span>
-                      <span className="text-xs font-mono font-bold tabular-nums text-emerald-400">
+                      <span className="text-xs font-mono font-bold tabular-nums text-felt">
                         {displayedDay.games}{' '}
                         {displayedDay.games === 1 ? 'partida' : 'partidas'}
                       </span>
@@ -1389,21 +1401,21 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
 
                     {displayedDay.games > 0 ? (
                       <>
-                        <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-[#f4d8cd]/75">
+                        <div className="flex items-center justify-between text-xs font-mono tabular-nums text-muted">
                           <span>
-                            {displayedDay.wins}V · {displayedDay.draws}E · {displayedDay.losses}D
+                            {displayedDay.wins}V · {displayedDay.draws}T · {displayedDay.losses}D
                           </span>
-                          <span className="text-[#edb183] font-semibold">
+                          <span className="text-felt font-semibold">
                             {displayedDay.scoreRate.toFixed(0)}% pts
                           </span>
                         </div>
-                        <div className="h-2.5 w-full rounded-sm overflow-hidden flex bg-[#09090b] border border-[#f4d8cd]/20">
+                        <div className="h-2.5 w-full rounded-sm overflow-hidden flex bg-well border border-line">
                           {displayedDay.wins > 0 && (
                             <div
                               style={{
                                 width: `${(displayedDay.wins / displayedDay.games) * 100}%`,
                               }}
-                              className="bg-white"
+                              className="bg-win"
                             />
                           )}
                           {displayedDay.draws > 0 && (
@@ -1411,7 +1423,7 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
                               style={{
                                 width: `${(displayedDay.draws / displayedDay.games) * 100}%`,
                               }}
-                              className="bg-[#737373]"
+                              className="bg-draw"
                             />
                           )}
                           {displayedDay.losses > 0 && (
@@ -1419,27 +1431,27 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
                               style={{
                                 width: `${(displayedDay.losses / displayedDay.games) * 100}%`,
                               }}
-                              className="bg-[#09090b]"
+                              className="bg-loss"
                             />
                           )}
                         </div>
                       </>
                     ) : (
-                      <p className="text-[11px] text-[#f4d8cd]/50">
+                      <p className="text-xs text-muted">
                         Sin partidas registradas en esta fecha dentro de la muestra cargada.
                       </p>
                     )}
                   </div>
                 )}
 
-                <div className="bg-[#151b19]/60 border border-[#f4d8cd]/10 rounded-xl p-3 flex items-center justify-between text-[11px] text-[#f4d8cd]/65">
+                <div className="bg-well border border-line rounded-xl p-3 flex items-center justify-between text-xs text-muted">
                   <span>Menos</span>
                   <div className="flex items-center gap-1.5">
-                    <span className="w-3.5 h-3.5 rounded-[3px] bg-[#151b19] border border-[#f4d8cd]/15" title="0 partidas" />
-                    <span className="w-3.5 h-3.5 rounded-[3px] bg-emerald-950/90 border border-emerald-700/45" title="Actividad baja" />
-                    <span className="w-3.5 h-3.5 rounded-[3px] bg-emerald-700/75 border border-emerald-500/50" title="Actividad media" />
-                    <span className="w-3.5 h-3.5 rounded-[3px] bg-emerald-500/85 border border-emerald-300/60" title="Actividad alta" />
-                    <span className="w-3.5 h-3.5 rounded-[3px] bg-emerald-400 border border-white/60" title="Día pico" />
+                    <span className="w-3.5 h-3.5 rounded-[3px] bg-well border border-line" title="0 partidas" />
+                    <span className="w-3.5 h-3.5 rounded-[3px] bg-felt/15" title="Actividad baja" />
+                    <span className="w-3.5 h-3.5 rounded-[3px] bg-felt/40" title="Actividad media" />
+                    <span className="w-3.5 h-3.5 rounded-[3px] bg-felt/75" title="Actividad alta" />
+                    <span className="w-3.5 h-3.5 rounded-[3px] bg-felt" title="Día pico" />
                   </div>
                   <span>Más</span>
                 </div>
@@ -1448,6 +1460,9 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
           </section>
         );
       })()}
+        </>
+      )}
+
     </div>
   );
 };
