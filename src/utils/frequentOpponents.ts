@@ -1,4 +1,6 @@
 import type { NormalizedGame } from '../types/chess';
+import { ANONYMOUS_OPPONENT } from '../shared/scoutCore';
+import { shrinkScoreRate } from './chessAnalytics';
 import { translateOpeningName } from './ecoNamesEs';
 
 export interface FrequentOpponentStat {
@@ -67,7 +69,8 @@ export function computeFrequentOpponents(
 
   for (const g of scoped) {
     const rawName = (g.opponentName || '').trim();
-    if (!rawName) continue;
+    // Los anónimos son personas distintas: agruparlos crearía un rival inexistente.
+    if (!rawName || rawName === ANONYMOUS_OPPONENT) continue;
     const key = rawName.toLowerCase();
 
     let bucket = grouped.get(key);
@@ -190,21 +193,17 @@ export function computeFrequentOpponents(
   const minHighlightGames = repeatOpponents.some((o) => o.games >= 3) ? 3 : 2;
   const highlightPool = repeatOpponents.filter((o) => o.games >= minHighlightGames);
 
+  const adjusted = (o: FrequentOpponentStat) => shrinkScoreRate(o.scoreRate, o.games, 50, 4);
+
   const nemesis =
     [...highlightPool]
       .filter((o) => o.scoreRate < 50)
-      .sort((a, b) => {
-        if (a.scoreRate !== b.scoreRate) return a.scoreRate - b.scoreRate;
-        return b.games - a.games;
-      })[0] || null;
+      .sort((a, b) => adjusted(a) - adjusted(b) || b.games - a.games)[0] || null;
 
   const favorite =
     [...highlightPool]
       .filter((o) => o.scoreRate > 50)
-      .sort((a, b) => {
-        if (b.scoreRate !== a.scoreRate) return b.scoreRate - a.scoreRate;
-        return b.games - a.games;
-      })[0] || null;
+      .sort((a, b) => adjusted(b) - adjusted(a) || b.games - a.games)[0] || null;
 
   return {
     opponents: allStats,

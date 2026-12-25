@@ -188,17 +188,14 @@ function computeScenarioCollisions(
     const myMoves = myTree.get(node.fenKey) || [];
     const rivalMoves = rivalTree.get(node.fenKey) || [];
 
-    const myByUci = new Map(myMoves.map((m) => [m.uci, m]));
     const rivalByUci = new Map(rivalMoves.map((m) => [m.uci, m]));
 
     // Check overlapping moves from this exact position
-    let expandedShared = false;
     for (const myM of myMoves.slice(0, 6)) {
       const rivalM = rivalByUci.get(myM.uci);
       if (!rivalM) continue;
       if (myM.games < 1 || rivalM.games < 1) continue;
 
-      expandedShared = true;
       const nextSans = [...node.sans, myM.san];
       const nextFenKey = normalizeFenKey(myM.nextFen);
       const nextMyShare = isMyTurn ? node.myShare * (myM.frequency / 100) : node.myShare;
@@ -255,10 +252,6 @@ function computeScenarioCollisions(
         }
       }
     }
-
-    // Also inspect if a top move in either tree is missing from the other only at depth 0? No, keep shared lines.
-    void expandedShared;
-    void rivalByUci;
   }
 
   // Deduplicate redundant prefixes when a child extension has almost the same game counts,
@@ -632,8 +625,13 @@ export function computeRepertoireCross(params: {
   );
 
   const rivalLower = params.rivalUsername.trim().toLowerCase();
+  // El mismo nombre en otra plataforma puede ser otra persona.
+  const samePlatform =
+    !params.myProfile ||
+    !params.rivalProfile ||
+    params.myProfile.platform === params.rivalProfile.platform;
   const h2hGames = params.myGames
-    .filter((g) => g.opponentName.trim().toLowerCase() === rivalLower)
+    .filter((g) => samePlatform && g.opponentName.trim().toLowerCase() === rivalLower)
     .sort((a, b) => b.endTime - a.endTime);
 
   let myWins = 0;

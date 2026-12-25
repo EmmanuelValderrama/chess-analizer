@@ -1,29 +1,51 @@
 @import "tailwindcss";
-@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* Sala de torneo: papel de planilla, tapete verde y el rojo de la bandera del reloj. */
+  --color-page: #e6ece8;
+  --color-paper: #ffffff;
+  --color-well: #f1f5f2;
+  --color-line: #d3dcd6;
+  --color-ink: #17281f;
+  --color-muted: #54645b;
+  --color-felt: #1f5c43;
+  --color-felt-dark: #143f2e;
+  --color-brass: #f0c34e;
+  --color-flag: #b8352b;
+  --color-win: #2c7a58;
+  --color-draw: #75837b;
+  --color-loss: #c04a3c;
+
+  --font-display: 'Gabarito', system-ui, sans-serif;
+  --font-sans: 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+  /* Los datos usan la misma letra, con cifras de ancho fijo. */
+  --font-mono: 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.45;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.5;
+}
 
 @layer base {
-  :root {
-    --font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
-    --font-sans: 'DM Sans', system-ui, sans-serif;
-    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-
-    --carbon-black: #1c2321;
-    --almond-silk: #f4d8cd;
-    --sandy-clay: #edb183;
-    --strawberry-red: #f15152;
-    --blush-rose: #e75a7c;
-  }
-
   html, body {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
-    background-color: var(--carbon-black);
-    color: var(--almond-silk);
-    overflow-x: hidden;
+    background-color: var(--color-page);
+    color: var(--color-ink);
   }
 
   button, select, input, a {
     touch-action: manipulation;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-brass);
+    outline-offset: 2px;
   }
 
   h1, h2, h3, h4, .font-display {
@@ -44,8 +66,8 @@
 }
 
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
@@ -53,12 +75,12 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(244, 216, 205, 0.22);
+  background: rgba(23, 40, 31, 0.25);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(237, 177, 131, 0.45);
+  background: rgba(23, 40, 31, 0.45);
 }
 
 @media (prefers-reduced-motion: reduce) {

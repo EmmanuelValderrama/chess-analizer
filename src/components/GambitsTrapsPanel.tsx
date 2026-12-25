@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { ArrowUpRight } from 'lucide-react';
 import type { GambitsByRole, GambitStat } from '../utils/gambitDetector';
 import type { OpeningSummary } from '../types/chess';
 import { INITIAL_FEN } from '../utils/chessAnalytics';
@@ -84,14 +83,14 @@ export const GambitsTrapsPanel: React.FC<GambitsTrapsPanelProps> = ({
   ) => (
     <div className="p-5 flex flex-col">
       <div className="flex items-baseline gap-2 mb-3">
-        <h3 className="text-lg font-display font-bold text-[#f4d8cd]">{title}</h3>
-        <span className="text-xs font-medium text-[#f4d8cd]/60">
+        <h3 className="text-lg font-display font-bold text-ink">{title}</h3>
+        <span className="text-xs font-medium text-muted">
           {playerUsername} {colorLabel}
         </span>
       </div>
 
       {list.length === 0 ? (
-        <div className="py-8 text-center text-xs text-[#f4d8cd]/55 border-t border-[#f4d8cd]/10">
+        <div className="py-8 text-center text-xs text-muted border-t border-line">
           {mode === 'used'
             ? `No se detectaron gambitos ni trampas lanzados por ${playerUsername} ${colorLabel}.`
             : `No se detectaron gambitos ni trampas jugados contra ${playerUsername} ${colorLabel}.`}
@@ -99,13 +98,13 @@ export const GambitsTrapsPanel: React.FC<GambitsTrapsPanelProps> = ({
       ) : (
         <div className="w-full">
           {/* Table Header matching reference layout */}
-          <div className="grid grid-cols-[minmax(0,1fr)_52px_148px] sm:grid-cols-[minmax(0,1fr)_56px_172px] items-center gap-3 pb-2 border-b border-[#f4d8cd]/12 text-[11px] font-medium text-[#f4d8cd]/55">
+          <div className="grid grid-cols-[minmax(0,1fr)_52px_148px] sm:grid-cols-[minmax(0,1fr)_56px_172px] items-center gap-3 pb-2 border-b border-line text-xs font-medium text-muted">
             <span>Gambito / trampa</span>
             <span className="text-right">Veces</span>
             <span className="text-center">V · T · D después</span>
           </div>
 
-          <div className="divide-y divide-[#f4d8cd]/10">
+          <div className="divide-y divide-line">
             {list.slice(0, 8).map((item) => {
               const pct = computeDisplayPercentages(item.wins, item.draws, item.losses);
 
@@ -115,50 +114,49 @@ export const GambitsTrapsPanel: React.FC<GambitsTrapsPanelProps> = ({
                   type="button"
                   onClick={() => handleOpenInStudio(item)}
                   title={`Abrir ${item.name} en Estudio (${item.wins}V - ${item.draws}T - ${item.losses}D)`}
-                  className="w-full text-left grid grid-cols-[minmax(0,1fr)_52px_148px] sm:grid-cols-[minmax(0,1fr)_56px_172px] items-center gap-3 py-3 px-1 -mx-1 rounded-md hover:bg-[#151b19]/55 transition-colors group"
+                  className="w-full text-left grid grid-cols-[minmax(0,1fr)_52px_148px] sm:grid-cols-[minmax(0,1fr)_56px_172px] items-center gap-3 py-3 px-1 -mx-1 rounded-md hover:bg-well transition-colors group"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-sm font-semibold text-[#f4d8cd] truncate group-hover:text-[#edb183] transition-colors">
+                      <span className="text-sm font-semibold text-ink truncate group-hover:text-felt transition-colors">
                         {item.name}
                       </span>
-                      <ArrowUpRight className="w-3.5 h-3.5 text-[#f4d8cd]/40 group-hover:text-[#edb183] shrink-0 transition-colors" />
                     </div>
-                    <div className="text-xs text-[#f4d8cd]/55 mt-0.5 truncate">
+                    <div className="text-xs text-muted mt-0.5 truncate">
                       {item.kind} · {formatRelativeAgo(item.lastPlayedAt)}
                     </div>
                   </div>
 
-                  <div className="text-right text-sm font-mono font-semibold tabular-nums text-[#f4d8cd]">
+                  <div className="text-right text-sm font-mono font-semibold tabular-nums text-ink">
                     {item.games}×
                   </div>
 
                   <div
-                    className="h-6 w-full rounded-[4px] overflow-hidden flex bg-[#09090b] border border-[#f4d8cd]/25 font-mono text-[11px] font-bold tabular-nums select-none"
+                    className="h-6 w-full rounded-[4px] overflow-hidden flex bg-well border border-line font-mono text-xs font-bold tabular-nums select-none"
                     aria-label={`${pct.w}% victorias, ${pct.d}% tablas, ${pct.l}% derrotas`}
                   >
                     {item.wins > 0 && (
                       <div
                         style={{ width: `${pct.w}%` }}
-                        className="h-full bg-white text-[#09090b] flex items-center justify-center px-1"
+                        className="h-full bg-win text-white flex items-center justify-center px-1"
                       >
-                        {pct.w >= 14 ? `${pct.w}%` : ''}
+                        {pct.w >= 22 ? `${pct.w}%` : ''}
                       </div>
                     )}
                     {item.draws > 0 && (
                       <div
                         style={{ width: `${pct.d}%` }}
-                        className="h-full bg-[#737373] text-white flex items-center justify-center px-1 border-x border-[#09090b]/35"
+                        className="h-full bg-draw text-white flex items-center justify-center px-1 border-x border-paper"
                       >
-                        {pct.d >= 14 ? `${pct.d}%` : ''}
+                        {pct.d >= 22 ? `${pct.d}%` : ''}
                       </div>
                     )}
                     {item.losses > 0 && (
                       <div
                         style={{ width: `${pct.l}%` }}
-                        className="h-full bg-[#09090b] text-white flex items-center justify-center px-1"
+                        className="h-full bg-loss text-white flex items-center justify-center px-1"
                       >
-                        {pct.l >= 14 ? `${pct.l}%` : ''}
+                        {pct.l >= 22 ? `${pct.l}%` : ''}
                       </div>
                     )}
                   </div>
@@ -172,22 +170,22 @@ export const GambitsTrapsPanel: React.FC<GambitsTrapsPanelProps> = ({
   );
 
   return (
-    <section className="bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl overflow-hidden">
+    <section className="bg-paper border border-line rounded-xl overflow-hidden">
       {/* Top Bar with Explicit White/Black Attribution */}
-      <div className="px-5 py-3 bg-[#151b19]/60 border-b border-[#f4d8cd]/12 flex flex-wrap items-center justify-between gap-3">
-        <div className="text-xs text-[#f4d8cd]/70">
+      <div className="px-5 py-3 bg-well border-b border-line flex flex-wrap items-center justify-between gap-3">
+        <div className="text-xs text-muted">
           Gambitos y trampas reales de{' '}
-          <span className="font-semibold text-[#f4d8cd]">{playerUsername}</span> · haz clic en cualquier fila para abrirla en Estudio
+          <span className="font-semibold text-ink">{playerUsername}</span> · haz clic en cualquier fila para abrirla en Estudio
         </div>
 
-        <div className="flex items-center gap-1 p-1 bg-[#151b19] rounded-lg border border-[#f4d8cd]/10">
+        <div className="flex items-center gap-1 p-1 bg-well rounded-lg border border-line">
           <button
             type="button"
             onClick={() => setColorView('white')}
             className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
               colorView === 'white'
-                ? 'bg-[#f4d8cd] text-[#1c2321]'
-                : 'text-[#f4d8cd]/70 hover:text-[#f4d8cd]'
+                ? 'bg-felt text-white'
+                : 'text-muted hover:text-ink'
             }`}
           >
             {playerUsername} · Blancas
@@ -197,8 +195,8 @@ export const GambitsTrapsPanel: React.FC<GambitsTrapsPanelProps> = ({
             onClick={() => setColorView('black')}
             className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
               colorView === 'black'
-                ? 'bg-[#edb183] text-[#1c2321]'
-                : 'text-[#f4d8cd]/70 hover:text-[#f4d8cd]'
+                ? 'bg-felt text-white'
+                : 'text-muted hover:text-ink'
             }`}
           >
             {playerUsername} · Negras
@@ -207,7 +205,7 @@ export const GambitsTrapsPanel: React.FC<GambitsTrapsPanelProps> = ({
       </div>
 
       {/* Exact 2-column Split Matching User's Reference Image */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-[#f4d8cd]/12">
+      <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-line">
         {renderColumn('Gambitos y trampas usados', usedList, 'used')}
         {renderColumn('Gambitos y trampas sufridos', sufferedList, 'suffered')}
       </div>

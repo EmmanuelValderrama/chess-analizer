@@ -1,8 +1,15 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import {
+  BookOpen,
+  Bot,
+  CircleHelp,
+  Crown,
+  LayoutDashboard,
+  List,
   Search,
-  ArrowRight,
+  Swords,
+  Users,
   RotateCw,
   Square,
   ChevronLeft,
@@ -27,14 +34,6 @@ import {
   type ParsedGameData,
 } from './utils/chessAnalytics';
 import { ChessBoard } from './components/ChessBoard';
-import { PlayerOverview } from './components/PlayerOverview';
-import { OpeningsReport } from './components/OpeningsReport';
-import { EndgamesReport } from './components/EndgamesReport';
-import { StudioWorkspace } from './components/StudioWorkspace';
-import { TwinMatch } from './components/TwinMatch';
-import { GamesTable } from './components/GamesTable';
-import { RepertoireCrossView } from './components/RepertoireCrossView';
-import { PreMatchQuiz } from './components/PreMatchQuiz';
 import { detectGambitsAndTraps } from './utils/gambitDetector';
 import {
   analyzeEndgamesChunked,
@@ -45,6 +44,34 @@ import {
   type TimeManagementReport,
 } from './utils/timeAnalytics';
 import { startScoutStream, type ScoutStreamHandle } from './utils/clientChessApi';
+import { buildSharedSearch, parseSharedSearch } from './utils/shareLink';
+import { ErrorBoundary } from './components/ErrorBoundary';
+
+// Cada pestaña se descarga al abrirla: la portada no necesita su código.
+const PlayerOverview = lazy(() =>
+  import('./components/PlayerOverview').then((m) => ({ default: m.PlayerOverview }))
+);
+const OpeningsReport = lazy(() =>
+  import('./components/OpeningsReport').then((m) => ({ default: m.OpeningsReport }))
+);
+const EndgamesReport = lazy(() =>
+  import('./components/EndgamesReport').then((m) => ({ default: m.EndgamesReport }))
+);
+const StudioWorkspace = lazy(() =>
+  import('./components/StudioWorkspace').then((m) => ({ default: m.StudioWorkspace }))
+);
+const TwinMatch = lazy(() =>
+  import('./components/TwinMatch').then((m) => ({ default: m.TwinMatch }))
+);
+const GamesTable = lazy(() =>
+  import('./components/GamesTable').then((m) => ({ default: m.GamesTable }))
+);
+const RepertoireCrossView = lazy(() =>
+  import('./components/RepertoireCrossView').then((m) => ({ default: m.RepertoireCrossView }))
+);
+const PreMatchQuiz = lazy(() =>
+  import('./components/PreMatchQuiz').then((m) => ({ default: m.PreMatchQuiz }))
+);
 
 type ActiveTab =
   | 'overview'
@@ -59,8 +86,31 @@ type ActiveTab =
 interface QuickPlayer {
   username: string;
   platform: Platform;
-  label: string;
 }
+
+const NAV_GROUPS: Array<{
+  title: string;
+  items: Array<{ id: ActiveTab; label: string; Icon: typeof Search }>;
+}> = [
+  {
+    title: 'Conoce a tu rival',
+    items: [
+      { id: 'overview', label: 'Resumen', Icon: LayoutDashboard },
+      { id: 'openings', label: 'Aperturas', Icon: BookOpen },
+      { id: 'endgames', label: 'Finales', Icon: Crown },
+      { id: 'games', label: 'Partidas', Icon: List },
+    ],
+  },
+  {
+    title: 'Prepárate',
+    items: [
+      { id: 'cross', label: 'Tú vs. rival', Icon: Users },
+      { id: 'studio', label: 'Tablero', Icon: Swords },
+      { id: 'quiz', label: 'Quiz', Icon: CircleHelp },
+      { id: 'twin', label: 'Gemelo', Icon: Bot },
+    ],
+  },
+];
 
 interface StreamProgress {
   phase: 'connecting' | 'downloading' | 'parsing';
@@ -134,13 +184,23 @@ function saveMyPlayer(username: string, platform: Platform) {
 }
 
 const QUICK_PLAYERS: QuickPlayer[] = [
-  { username: 'Hikaru', platform: 'chesscom', label: 'Hikaru · Chess.com' },
-  { username: 'DanielNaroditsky', platform: 'chesscom', label: 'DanielNaroditsky · Chess.com' },
-  { username: 'GothamChess', platform: 'chesscom', label: 'GothamChess · Chess.com' },
-  { username: 'DrNykterstein', platform: 'lichess', label: 'DrNykterstein · Lichess' },
-  { username: 'penguingim1', platform: 'lichess', label: 'penguingim1 · Lichess' },
-  { username: 'EricRosen', platform: 'lichess', label: 'EricRosen · Lichess' },
+  { username: 'Hikaru', platform: 'chesscom' },
+  { username: 'DanielNaroditsky', platform: 'chesscom' },
+  { username: 'GothamChess', platform: 'chesscom' },
+  { username: 'DrNykterstein', platform: 'lichess' },
+  { username: 'penguingim1', platform: 'lichess' },
+  { username: 'EricRosen', platform: 'lichess' },
 ];
+
+const INTERRUPTED_NOTICE =
+  'La descarga se interrumpió: el análisis usa solo las partidas recibidas hasta ese momento.';
+
+function describeMissingArchives(count: number): string | null {
+  if (count <= 0) return null;
+  return count === 1
+    ? 'No se pudo descargar 1 mes del historial: el análisis no incluye sus partidas.'
+    : `No se pudieron descargar ${count} meses del historial: el análisis no incluye sus partidas.`;
+}
 
 const HERO_DEMO_FEN = 'r1bqkb1r/1p2pppp/p1np1n2/8/3NP3/2N1B3/PPP2PPP/R2QKB1R w KQkq - 2 7';
 
@@ -148,12 +208,15 @@ export default function App() {
   const [platform, setPlatform] = useState<Platform>('chesscom');
   const [username, setUsername] = useState('');
   const [timeClass, setTimeClass] = useState<ScoutTimeFilter>('all');
-  // 0 = Todas las partidas (sin límite)
-  const [limit, setLimit] = useState<number>(0);
+  // 0 = todas. Por defecto 1.000: suficientes para el informe y tardan segundos, no minutos.
+  const [limit, setLimit] = useState<number>(1000);
+  const [showSearch, setShowSearch] = useState<boolean>(false);
 
   const [loading, setLoading] = useState(false);
   const [progress, setProgress] = useState<StreamProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Aviso de que el análisis se hizo con un historial incompleto.
+  const [notice, setNotice] = useState<string | null>(null);
   const [scoutData, setScoutData] = useState<ScoutResponse | null>(null);
   const [parsedMap, setParsedMap] = useState<Map<string, ParsedGameData>>(new Map());
 
@@ -306,7 +369,8 @@ export default function App() {
   const finalizeAnalysis = async (
     runId: number,
     profile: PlayerProfile,
-    collectedGames: NormalizedGame[]
+    collectedGames: NormalizedGame[],
+    incompleteNotice: string | null = null
   ) => {
     if (activeRunIdRef.current !== runId) return;
 
@@ -355,6 +419,7 @@ export default function App() {
     if (activeRunIdRef.current !== runId) return;
 
     recordRecentOpponent(profile);
+    setNotice(incompleteNotice);
 
     setParsedMap(parsed);
     setScoutData({
@@ -413,8 +478,20 @@ export default function App() {
     partialParseRunningRef.current = false;
 
     setShowRecentDropdown(false);
+    setShowSearch(false);
     setLoading(true);
     setError(null);
+    setNotice(null);
+    window.history.replaceState(
+      null,
+      '',
+      buildSharedSearch({
+        username: clean,
+        platform: targetPlatform,
+        timeClass: targetTimeClass,
+        limit: targetLimit,
+      })
+    );
     setProgress({
       phase: 'connecting',
       fetchedCount: 0,
@@ -470,11 +547,16 @@ export default function App() {
             parsedCount: 0,
           }));
         },
-        onDone: () => {
+        onDone: ({ failedArchives }) => {
           if (activeRunIdRef.current !== runId) return;
           eventSourceRef.current = null;
           if (partialProfileRef.current) {
-            finalizeAnalysis(runId, partialProfileRef.current, [...partialGamesRef.current]);
+            finalizeAnalysis(
+              runId,
+              partialProfileRef.current,
+              [...partialGamesRef.current],
+              describeMissingArchives(failedArchives)
+            );
           } else {
             setLoading(false);
             setProgress(null);
@@ -484,7 +566,12 @@ export default function App() {
           if (activeRunIdRef.current !== runId) return;
           eventSourceRef.current = null;
           if (partialProfileRef.current && partialGamesRef.current.length > 0) {
-            finalizeAnalysis(runId, partialProfileRef.current, [...partialGamesRef.current]);
+            finalizeAnalysis(
+              runId,
+              partialProfileRef.current,
+              [...partialGamesRef.current],
+              INTERRUPTED_NOTICE
+            );
           } else {
             setError(message || 'No pudimos obtener los datos del jugador.');
             setLoading(false);
@@ -496,21 +583,27 @@ export default function App() {
     eventSourceRef.current = handle;
   };
 
+  // Enlace compartido: lanza el análisis indicado en la URL al abrir la página.
+  useEffect(() => {
+    const shared = parseSharedSearch(window.location.search);
+    if (!shared) return;
+    setPlatform(shared.platform);
+    setUsername(shared.username);
+    setTimeClass(shared.timeClass);
+    setLimit(shared.limit);
+    runScout(shared.username, shared.platform, shared.timeClass, shared.limit);
+  }, []);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     runScout(username, platform, timeClass, limit);
   };
 
-  const handleQuickSelect = (qp: QuickPlayer) => {
-    setPlatform(qp.platform);
-    setUsername(qp.username);
-    runScout(qp.username, qp.platform, timeClass, limit);
-  };
-
   const finalizeMyRepertoire = async (
     runId: number,
     profile: PlayerProfile,
-    collectedGames: NormalizedGame[]
+    collectedGames: NormalizedGame[],
+    incompleteNotice: string | null = null
   ) => {
     if (myRunIdRef.current !== runId) return;
     const orderedGames =
@@ -542,6 +635,7 @@ export default function App() {
     if (myRunIdRef.current !== runId) return;
 
     saveMyPlayer(profile.username, profile.platform);
+    setMyError(incompleteNotice);
     setSavedMyPlayer({ username: profile.username, platform: profile.platform });
     setMyParsedMap(parsed);
     setMyScoutData({
@@ -616,14 +710,15 @@ export default function App() {
             `Descargando tu historial: ${myPartialGamesRef.current.length.toLocaleString('es-ES')} partidas`
           );
         },
-        onDone: () => {
+        onDone: ({ failedArchives }) => {
           if (myRunIdRef.current !== runId) return;
           myEventSourceRef.current = null;
           if (myPartialProfileRef.current) {
             finalizeMyRepertoire(
               runId,
               myPartialProfileRef.current,
-              [...myPartialGamesRef.current]
+              [...myPartialGamesRef.current],
+              describeMissingArchives(failedArchives)
             );
           } else {
             setMyLoading(false);
@@ -637,7 +732,8 @@ export default function App() {
             finalizeMyRepertoire(
               runId,
               myPartialProfileRef.current,
-              [...myPartialGamesRef.current]
+              [...myPartialGamesRef.current],
+              INTERRUPTED_NOTICE
             );
           } else {
             setMyError(message || 'No se pudo cargar tu historial.');
@@ -655,6 +751,11 @@ export default function App() {
       eventSourceRef.current.close();
       eventSourceRef.current = null;
     }
+    // Invalida también un análisis en curso, que si no reaparecería al terminar.
+    activeRunIdRef.current = 0;
+    window.history.replaceState(null, '', window.location.pathname);
+    setNotice(null);
+    setShowSearch(false);
     setLoading(false);
     setProgress(null);
     setScoutData(null);
@@ -821,7 +922,7 @@ export default function App() {
     return recentOpponents.filter((r) => r.username.toLowerCase().includes(q));
   }, [recentOpponents, username]);
 
-  const handleSelectRecent = (item: RecentOpponent) => {
+  const handleSelectPlayer = (item: QuickPlayer) => {
     setShowRecentDropdown(false);
     setPlatform(item.platform);
     setUsername(item.username);
@@ -831,43 +932,43 @@ export default function App() {
   const renderRecentDropdown = () => {
     if (!showRecentDropdown || filteredRecent.length === 0) return null;
     return (
-      <div className="absolute left-0 right-0 top-full mt-1.5 z-40 bg-[#232b29] border border-[#f4d8cd]/20 rounded-xl shadow-xl overflow-hidden">
-        <div className="px-3 py-2 bg-[#151b19] border-b border-[#f4d8cd]/10 flex items-center justify-between text-[11px] text-[#f4d8cd]/60">
+      <div className="absolute left-0 right-0 top-full mt-1.5 z-40 bg-paper border border-line rounded-xl shadow-xl overflow-hidden">
+        <div className="px-3 py-2 bg-well border-b border-line flex items-center justify-between text-xs text-muted">
           <span className="inline-flex items-center gap-1.5 font-medium">
-            <History className="w-3 h-3 text-[#edb183]" />
+            <History className="w-3 h-3 text-felt" />
             Oponentes recientes
           </span>
           <button
             type="button"
             onMouseDown={(e) => e.preventDefault()}
             onClick={clearRecentOpponents}
-            className="text-[#f4d8cd]/55 hover:text-[#f15152] transition-colors"
+            className="text-muted hover:text-flag transition-colors"
           >
             Limpiar
           </button>
         </div>
-        <div className="max-h-60 overflow-y-auto divide-y divide-[#f4d8cd]/8">
+        <div className="max-h-60 overflow-y-auto divide-y divide-line">
           {filteredRecent.map((item) => (
             <div
               key={`${item.platform}-${item.username.toLowerCase()}`}
-              className="flex items-center justify-between gap-2 px-3 py-2 hover:bg-[#151b19]/75 transition-colors"
+              className="flex items-center justify-between gap-2 px-3 py-2 hover:bg-well transition-colors"
             >
               <button
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => handleSelectRecent(item)}
+                onClick={() => handleSelectPlayer(item)}
                 className="flex-1 min-w-0 text-left flex items-center justify-between gap-3"
               >
                 <div className="min-w-0 flex items-center gap-2">
-                  <span className="text-xs font-semibold text-[#f4d8cd] truncate">
+                  <span className="text-xs font-semibold text-ink truncate">
                     {item.username}
                   </span>
-                  <span className="text-[11px] text-[#edb183]/90 shrink-0">
+                  <span className="text-xs text-felt shrink-0">
                     {item.platform === 'chesscom' ? 'Chess.com' : 'Lichess'}
                   </span>
                 </div>
                 {item.rating ? (
-                  <span className="text-[11px] font-mono tabular-nums text-[#f4d8cd]/55 shrink-0">
+                  <span className="text-xs font-mono tabular-nums text-muted shrink-0">
                     {item.rating}
                   </span>
                 ) : null}
@@ -880,7 +981,7 @@ export default function App() {
                   removeRecentOpponent(item);
                 }}
                 aria-label={`Quitar a ${item.username} de recientes`}
-                className="p-1 text-[#f4d8cd]/40 hover:text-[#f15152] transition-colors shrink-0"
+                className="p-1 text-muted hover:text-flag transition-colors shrink-0"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -928,15 +1029,15 @@ export default function App() {
         : 0;
 
     return (
-      <div className="mt-6 bg-[#232b29] border border-[#edb183]/35 rounded-xl p-5 flex flex-col gap-3">
+      <div className="bg-paper text-ink rounded-2xl p-5 flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 text-sm font-medium text-[#f4d8cd]">
-            <RotateCw className="w-4 h-4 text-[#edb183] animate-spin shrink-0" />
+          <div className="flex items-center gap-2.5 text-sm font-medium text-ink">
+            <RotateCw className="w-4 h-4 text-felt animate-spin shrink-0" />
             {progress.phase === 'connecting' && <span>Conectando con la plataforma...</span>}
             {progress.phase === 'downloading' && (
               <span>
                 Descargando historial:{' '}
-                <span className="font-mono font-semibold tabular-nums text-[#edb183]">
+                <span className="font-mono font-semibold tabular-nums text-felt">
                   {progress.fetchedCount.toLocaleString('es-ES')}
                 </span>{' '}
                 partidas encontradas
@@ -950,7 +1051,7 @@ export default function App() {
             {progress.phase === 'parsing' && (
               <span>
                 Analizando aperturas y relojes:{' '}
-                <span className="font-mono font-semibold tabular-nums text-[#edb183]">
+                <span className="font-mono font-semibold tabular-nums text-felt">
                   {progress.parsedCount.toLocaleString('es-ES')}
                 </span>{' '}
                 / {progress.fetchedCount.toLocaleString('es-ES')} partidas
@@ -962,7 +1063,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleStopAndAnalyzeLoaded}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#1c2321] bg-[#e75a7c] hover:bg-[#f4d8cd] rounded-lg transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-felt hover:bg-felt-dark rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               <Square className="w-3 h-3 fill-current" />
               Analizar las {progress.fetchedCount.toLocaleString('es-ES')} cargadas
@@ -970,564 +1071,291 @@ export default function App() {
           )}
         </div>
 
-        <div className="h-2 w-full rounded-full overflow-hidden bg-[#151b19]">
+        <div className="h-2 w-full rounded-full overflow-hidden bg-well">
           <div
             style={{ width: `${Math.max(4, pct)}%` }}
-            className="h-full bg-[#edb183] transition-all duration-200"
+            className="h-full bg-felt transition-all duration-200"
           />
         </div>
       </div>
     );
   };
 
+  const renderSearchForm = () => (
+    <form
+      onSubmit={handleSubmit}
+      className="bg-paper text-ink rounded-2xl p-4 sm:p-5 flex flex-col gap-4"
+    >
+      <div className="flex flex-col sm:flex-row gap-2.5">
+        <div className="flex p-1 bg-well rounded-xl shrink-0" role="group" aria-label="Plataforma">
+          {(['chesscom', 'lichess'] as const).map((p) => (
+            <button
+              key={p}
+              type="button"
+              aria-pressed={platform === p}
+              onClick={() => setPlatform(p)}
+              className={`flex-1 px-4 py-2.5 text-sm font-semibold rounded-lg transition-colors ${
+                platform === p ? 'bg-felt text-white' : 'text-muted hover:text-ink'
+              }`}
+            >
+              {p === 'chesscom' ? 'Chess.com' : 'Lichess'}
+            </button>
+          ))}
+        </div>
+
+        <div ref={searchWrapperRef} className="relative flex-1 min-w-0">
+          <Search className="w-5 h-5 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            ref={searchInputRef}
+            type="text"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            aria-label="Usuario de tu rival"
+            value={username}
+            onFocus={() => setShowRecentDropdown(true)}
+            onChange={(e) => {
+              setUsername(e.target.value);
+              setShowRecentDropdown(true);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setShowRecentDropdown(false);
+            }}
+            placeholder="Usuario de tu rival"
+            className="w-full h-full min-h-12 pl-11 pr-4 text-base bg-well border border-line rounded-xl placeholder:text-muted focus:outline-none focus:border-felt focus:ring-2 focus:ring-felt/25"
+          />
+          {renderRecentDropdown()}
+        </div>
+      </div>
+
+      <div className="flex flex-col sm:flex-row sm:items-end gap-3">
+        <label className="flex-1 text-xs text-muted">
+          Partidas
+          <select
+            value={limit}
+            onChange={(e) => setLimit(Number(e.target.value))}
+            className="mt-1 block w-full px-3 py-2.5 text-sm text-ink bg-paper border border-line rounded-xl"
+          >
+            <option value={100}>Últimas 100</option>
+            <option value={300}>Últimas 300</option>
+            <option value={1000}>Últimas 1.000</option>
+            <option value={3000}>Últimas 3.000</option>
+            <option value={10000}>Últimas 10.000</option>
+            <option value={25000}>Últimas 25.000</option>
+            <option value={0}>Todas (puede tardar)</option>
+          </select>
+        </label>
+        <label className="flex-1 text-xs text-muted">
+          Ritmo
+          <select
+            value={timeClass}
+            onChange={(e) => setTimeClass(e.target.value as ScoutTimeFilter)}
+            className="mt-1 block w-full px-3 py-2.5 text-sm text-ink bg-paper border border-line rounded-xl"
+          >
+            <option value="all">Todos</option>
+            <option value="no_bullet">Todos menos bullet</option>
+            <option value="bullet">Bullet</option>
+            <option value="blitz">Blitz</option>
+            <option value="rapid">Rápidas</option>
+            <option value="classical">Clásicas</option>
+          </select>
+        </label>
+        <button
+          type="submit"
+          disabled={loading}
+          className="px-6 py-2.5 text-base font-semibold text-white bg-felt hover:bg-felt-dark disabled:opacity-60 rounded-xl transition-colors whitespace-nowrap"
+        >
+          {loading ? 'Analizando...' : 'Analizar rival'}
+        </button>
+      </div>
+
+      {error && (
+        <div role="alert" className="px-4 py-3 text-sm text-flag bg-flag/8 rounded-xl">
+          {error}
+        </div>
+      )}
+    </form>
+  );
+
+  const goToTab = (tab: ActiveTab) => {
+    setActiveTab(tab);
+    window.scrollTo({ top: 0 });
+  };
+
+  const renderPlayerChips = () => {
+    const players = recentOpponents.length > 0 ? recentOpponents.slice(0, 6) : QUICK_PLAYERS;
+    return (
+      <div className="flex flex-wrap items-center gap-2 text-sm text-white/85">
+        <span className="mr-1">{recentOpponents.length > 0 ? 'Recientes:' : 'Prueba con:'}</span>
+        {players.map((p) => (
+          <button
+            key={`${p.platform}-${p.username}`}
+            type="button"
+            disabled={loading}
+            title={p.platform === 'chesscom' ? 'Chess.com' : 'Lichess'}
+            onClick={() => handleSelectPlayer(p)}
+            className="px-3 py-1.5 font-semibold text-white bg-white/12 hover:bg-white/25 rounded-lg transition-colors disabled:opacity-50"
+          >
+            {p.username}
+          </button>
+        ))}
+      </div>
+    );
+  };
+
+  if (!hasDossier) {
+    return (
+      <div className="min-h-screen bg-felt text-white flex flex-col">
+        <header className="w-full max-w-[1240px] mx-auto px-4 sm:px-8 pt-6">
+          <span className="text-2xl font-display font-bold">JaqueScout</span>
+        </header>
+
+        <main className="flex-1 w-full max-w-[1240px] mx-auto px-4 sm:px-8 py-8 sm:py-12 grid grid-cols-1 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] gap-10 lg:gap-16 items-center">
+          <div className="flex flex-col gap-6 min-w-0">
+            <div>
+              <h1 className="text-[2.6rem] sm:text-6xl font-display font-bold leading-[1.02] text-balance">
+                Conoce a tu rival antes de sentarte a jugar
+              </h1>
+              <p className="mt-4 text-lg text-white/85 max-w-[52ch]">
+                Escribe su usuario y te decimos qué aperturas juega, dónde falla y cómo ganarle.
+              </p>
+            </div>
+            {renderSearchForm()}
+            {renderProgressBanner()}
+            {!loading && renderPlayerChips()}
+          </div>
+
+          <div className="min-w-0 w-full max-w-[560px] mx-auto">
+            <ChessBoard
+              fen={demoFen}
+              orientation="white"
+              lastMove={demoLastMove}
+              interactive={true}
+              onMoveAttempt={(from, to, _san, nextFen) => {
+                setDemoHistory((prev) => [
+                  ...prev.slice(0, demoIndex + 1),
+                  { fen: nextFen, lastMove: { from, to } },
+                ]);
+                setDemoIndex((i) => i + 1);
+              }}
+            />
+            <div className="mt-3 flex items-center justify-between gap-3 text-sm text-white/85">
+              <span>Siciliana Najdorf. Mueve las piezas.</span>
+              {demoHistory.length > 1 && (
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setDemoIndex((i) => Math.max(0, i - 1))}
+                    disabled={demoIndex === 0}
+                    aria-label="Jugada anterior"
+                    className="p-2 hover:bg-white/15 rounded-lg disabled:opacity-35"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDemoIndex((i) => Math.min(demoHistory.length - 1, i + 1))}
+                    disabled={demoIndex >= demoHistory.length - 1}
+                    aria-label="Jugada siguiente"
+                    className="p-2 hover:bg-white/15 rounded-lg disabled:opacity-35"
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </main>
+
+        <footer className="w-full max-w-[1240px] mx-auto px-4 sm:px-8 pb-6 text-sm text-white/75">
+          Usa las partidas públicas de Chess.com y Lichess. No necesitas cuenta.
+        </footer>
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-[#1c2321] text-[#f4d8cd] flex flex-col overflow-x-hidden">
-      {/* Top Bar Contract: 3 zones separated by gap-8 */}
-      <header className="sticky top-0 z-30 bg-[#1c2321]/95 backdrop-blur-md border-b border-[#f4d8cd]/12">
-        <div className="max-w-[1320px] mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3 sm:gap-8">
-          {/* Zone 1: Single text element wordmark */}
+    <div className="min-h-screen lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
+      <aside className="bg-felt text-white lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto px-4 lg:px-5 py-3 lg:py-6 flex flex-col gap-3 lg:gap-7">
+        <div className="flex lg:flex-col items-center lg:items-stretch justify-between gap-3">
           <button
             type="button"
             onClick={handleResetToSearch}
-            className="text-base sm:text-lg font-display font-bold tracking-tight text-[#f4d8cd] hover:text-[#edb183] transition-colors whitespace-nowrap shrink-0"
+            title="Volver al inicio"
+            className="text-left text-xl lg:text-2xl font-display font-bold"
           >
             JaqueScout
           </button>
-
-          {/* Zone 2: 4-5 clean single-line nav links */}
-          {hasDossier ? (
-            <nav className="hidden md:flex items-center gap-6 text-sm font-medium">
-              {(
-                [
-                  { id: 'overview', label: 'Resumen' },
-                  { id: 'cross', label: 'Tú vs. Rival' },
-                  { id: 'quiz', label: 'Quiz' },
-                  { id: 'openings', label: 'Aperturas' },
-                  { id: 'endgames', label: 'Finales' },
-                  { id: 'studio', label: 'Estudio' },
-                  { id: 'twin', label: 'Gemelo' },
-                  { id: 'games', label: 'Partidas' },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`py-1 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
-                    activeTab === tab.id
-                      ? 'border-[#e75a7c] text-[#f4d8cd]'
-                      : 'border-transparent text-[#f4d8cd]/65 hover:text-[#f4d8cd]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </nav>
-          ) : (
-            <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[#f4d8cd]/70">
-              <a
-                href="#buscador"
-                className="hover:text-[#f4d8cd] transition-colors whitespace-nowrap shrink-0"
-              >
-                Buscador
-              </a>
-              <a
-                href="#capacidades"
-                className="hover:text-[#f4d8cd] transition-colors whitespace-nowrap shrink-0"
-              >
-                Capacidades
-              </a>
-              <a
-                href="#plataformas"
-                className="hover:text-[#f4d8cd] transition-colors whitespace-nowrap shrink-0"
-              >
-                Plataformas
-              </a>
-              <a
-                href="#ejemplos"
-                className="hover:text-[#f4d8cd] transition-colors whitespace-nowrap shrink-0"
-              >
-                Jugadores
-              </a>
-            </nav>
-          )}
-
-          {/* Zone 3: 1 primary action */}
-          <div className="shrink-0">
-            <button
-              type="button"
-              onClick={handleResetToSearch}
-              className="px-4 py-2 text-xs font-semibold text-[#1c2321] bg-[#edb183] hover:bg-[#f4d8cd] rounded-lg transition-colors whitespace-nowrap shrink-0"
-            >
-              Nuevo análisis
-            </button>
-          </div>
+          <button
+            type="button"
+            aria-expanded={showSearch}
+            onClick={() => setShowSearch((v) => !v)}
+            className="px-4 py-2.5 text-sm font-semibold text-ink bg-brass hover:bg-white rounded-xl transition-colors"
+          >
+            Cambiar rival
+          </button>
         </div>
-      </header>
 
-      <main className="flex-1 w-full max-w-[1320px] mx-auto px-3 sm:px-6 py-4 sm:py-8">
-        {hasDossier ? (
-          <div className="mb-5 sm:mb-6 flex flex-col gap-3 sm:gap-4">
-            <form
-              onSubmit={handleSubmit}
-              className="bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-3 grid grid-cols-2 lg:flex lg:flex-wrap items-center gap-2 sm:gap-2.5"
-            >
-              <div className="col-span-2 lg:w-auto flex items-center gap-1 p-1 bg-[#151b19] rounded-lg border border-[#f4d8cd]/10">
+        <nav aria-label="Secciones" className="grid grid-cols-4 lg:flex lg:flex-col gap-1">
+          {NAV_GROUPS.map((group) => (
+            <React.Fragment key={group.title}>
+              <h2 className="hidden lg:block px-3 pt-3 pb-1 text-sm text-white/75">{group.title}</h2>
+              {group.items.map(({ id, label, Icon }) => (
                 <button
+                  key={id}
                   type="button"
-                  onClick={() => setPlatform('chesscom')}
-                  className={`flex-1 lg:flex-initial px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                    platform === 'chesscom'
-                      ? 'bg-[#e75a7c] text-[#1c2321]'
-                      : 'text-[#f4d8cd]/70 hover:text-[#f4d8cd]'
+                  aria-current={activeTab === id ? 'page' : undefined}
+                  onClick={() => goToTab(id)}
+                  className={`flex flex-col lg:flex-row items-center gap-1 lg:gap-3 px-1 lg:px-3 py-2 lg:py-2.5 text-xs lg:text-base font-semibold rounded-xl transition-colors ${
+                    activeTab === id
+                      ? 'bg-paper text-felt'
+                      : 'text-white/90 hover:bg-white/12'
                   }`}
                 >
-                  Chess.com
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPlatform('lichess')}
-                  className={`flex-1 lg:flex-initial px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                    platform === 'lichess'
-                      ? 'bg-[#e75a7c] text-[#1c2321]'
-                      : 'text-[#f4d8cd]/70 hover:text-[#f4d8cd]'
-                  }`}
-                >
-                  Lichess
-                </button>
-              </div>
-
-              <div ref={searchWrapperRef} className="col-span-2 lg:flex-1 relative min-w-0 lg:min-w-[180px]">
-                <Search className="w-4 h-4 text-[#f4d8cd]/45 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  ref={searchInputRef}
-                  type="text"
-                  autoComplete="off"
-                  value={username}
-                  onFocus={() => setShowRecentDropdown(true)}
-                  onChange={(e) => {
-                    setUsername(e.target.value);
-                    setShowRecentDropdown(true);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Escape') setShowRecentDropdown(false);
-                  }}
-                  placeholder="Usuario del rival..."
-                  className="w-full pl-9 pr-3 py-2 text-sm bg-[#151b19] border border-[#f4d8cd]/15 rounded-lg text-[#f4d8cd] placeholder:text-[#f4d8cd]/40 focus:outline-none focus:border-[#e75a7c]"
-                />
-                {renderRecentDropdown()}
-              </div>
-
-              <select
-                value={timeClass}
-                onChange={(e) => {
-                  const nextTime = e.target.value as ScoutTimeFilter;
-                  setTimeClass(nextTime);
-                  if (
-                    !loading &&
-                    scoutData &&
-                    username.trim().toLowerCase() === scoutData.profile.username.toLowerCase() &&
-                    platform === scoutData.profile.platform
-                  ) {
-                    runScout(username, platform, nextTime, limit);
-                  }
-                }}
-                aria-label="Ritmo de juego"
-                className="w-full lg:w-auto px-2.5 sm:px-3 py-2 text-xs bg-[#151b19] border border-[#f4d8cd]/15 rounded-lg text-[#f4d8cd] focus:outline-none focus:border-[#e75a7c]"
-              >
-                <option value="all">Todos los ritmos</option>
-                <option value="no_bullet">Todos menos Bullet</option>
-                <option value="bullet">Bullet</option>
-                <option value="blitz">Blitz</option>
-                <option value="rapid">Rápidas</option>
-                <option value="classical">Clásicas</option>
-              </select>
-
-              <select
-                value={limit}
-                onChange={(e) => setLimit(Number(e.target.value))}
-                aria-label="Cantidad de partidas"
-                className="w-full lg:w-auto px-2.5 sm:px-3 py-2 text-xs bg-[#151b19] border border-[#f4d8cd]/15 rounded-lg text-[#f4d8cd] focus:outline-none focus:border-[#e75a7c]"
-              >
-                <option value={0}>Todas las partidas (sin límite)</option>
-                <option value={100}>Últimas 100</option>
-                <option value={300}>Últimas 300</option>
-                <option value={1000}>Últimas 1.000</option>
-                <option value={3000}>Últimas 3.000</option>
-                <option value={10000}>Últimas 10.000</option>
-                <option value={15000}>Últimas 15.000</option>
-                <option value={25000}>Últimas 25.000</option>
-              </select>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="col-span-2 lg:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#1c2321] bg-[#edb183] hover:bg-[#f4d8cd] disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
-              >
-                {loading ? (
-                  <>
-                    <RotateCw className="w-3.5 h-3.5 animate-spin" />
-                    Analizando...
-                  </>
-                ) : (
-                  'Actualizar'
-                )}
-              </button>
-            </form>
-
-            {/* Mobile Tab Switcher */}
-            <div className="flex md:hidden items-center gap-1.5 p-1.5 bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl overflow-x-auto no-scrollbar">
-              {(
-                [
-                  { id: 'overview', label: 'Resumen' },
-                  { id: 'cross', label: 'Tú vs. Rival' },
-                  { id: 'quiz', label: 'Quiz' },
-                  { id: 'openings', label: 'Aperturas' },
-                  { id: 'endgames', label: 'Finales' },
-                  { id: 'studio', label: 'Estudio' },
-                  { id: 'twin', label: 'Gemelo' },
-                  { id: 'games', label: 'Partidas' },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
-                    activeTab === tab.id
-                      ? 'bg-[#e75a7c] text-[#1c2321]'
-                      : 'text-[#f4d8cd]/75 hover:text-[#f4d8cd]'
-                  }`}
-                >
-                  {tab.label}
+                  <Icon className="w-5 h-5 shrink-0" />
+                  {label}
                 </button>
               ))}
-            </div>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-12">
-            <section
-              id="buscador"
-              className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch pt-2"
-            >
-              <div className="lg:col-span-7 flex flex-col justify-center gap-6">
-                <div>
-                  <p className="text-xs font-medium text-[#edb183] mb-2">
-                    Inteligencia de aperturas y patrones de juego
-                  </p>
-                  <h1
-                    className="text-3xl sm:text-5xl font-display font-bold tracking-tight text-[#f4d8cd] leading-[1.1]"
-                    style={{ textWrap: 'balance' }}
-                  >
-                    Prepara cada partida con ventaja real sobre el tablero
-                  </h1>
-                  <p className="mt-4 text-base text-[#f4d8cd]/75 leading-relaxed max-w-2xl">
-                    Introduce el usuario de cualquier rival en Chess.com o Lichess para
-                    analizar su historial completo línea por línea, sus puntos débiles con Blancas y
-                    Negras, su gestión del reloj y su propensión al tilt.
-                  </p>
-                </div>
+            </React.Fragment>
+          ))}
+        </nav>
+      </aside>
 
-                {/* Search Card */}
-                <form
-                  onSubmit={handleSubmit}
-                  className="bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-4 sm:p-5 flex flex-col gap-3.5 sm:gap-4"
-                >
-                  <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5 sm:gap-3">
-                    <div className="flex items-center gap-1 p-1 bg-[#151b19] rounded-lg border border-[#f4d8cd]/10 w-full sm:w-auto">
-                      <button
-                        type="button"
-                        onClick={() => setPlatform('chesscom')}
-                        className={`flex-1 sm:flex-initial px-4 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                          platform === 'chesscom'
-                            ? 'bg-[#e75a7c] text-[#1c2321]'
-                            : 'text-[#f4d8cd]/70 hover:text-[#f4d8cd]'
-                        }`}
-                      >
-                        Chess.com
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPlatform('lichess')}
-                        className={`flex-1 sm:flex-initial px-4 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                          platform === 'lichess'
-                            ? 'bg-[#e75a7c] text-[#1c2321]'
-                            : 'text-[#f4d8cd]/70 hover:text-[#f4d8cd]'
-                        }`}
-                      >
-                        Lichess
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
-                      <select
-                        value={timeClass}
-                        onChange={(e) => setTimeClass(e.target.value as ScoutTimeFilter)}
-                        aria-label="Filtrar por ritmo"
-                        className="w-full sm:w-auto px-2.5 sm:px-3 py-2 sm:py-1.5 text-xs bg-[#151b19] border border-[#f4d8cd]/15 rounded-lg text-[#f4d8cd] focus:outline-none focus:border-[#e75a7c]"
-                      >
-                        <option value="all">Todos los ritmos</option>
-                        <option value="no_bullet">Todos menos Bullet</option>
-                        <option value="bullet">Bullet</option>
-                        <option value="blitz">Blitz</option>
-                        <option value="rapid">Rápidas</option>
-                        <option value="classical">Clásicas</option>
-                      </select>
-                      <select
-                        value={limit}
-                        onChange={(e) => setLimit(Number(e.target.value))}
-                        aria-label="Número de partidas"
-                        className="w-full sm:w-auto px-2.5 sm:px-3 py-2 sm:py-1.5 text-xs bg-[#151b19] border border-[#f4d8cd]/15 rounded-lg text-[#f4d8cd] focus:outline-none focus:border-[#e75a7c]"
-                      >
-                        <option value={0}>Todas las partidas (sin límite)</option>
-                        <option value={100}>Últimas 100</option>
-                        <option value={300}>Últimas 300</option>
-                        <option value={1000}>Últimas 1.000</option>
-                        <option value={3000}>Últimas 3.000</option>
-                        <option value={10000}>Últimas 10.000</option>
-                        <option value={15000}>Últimas 15.000</option>
-                        <option value={25000}>Últimas 25.000</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row gap-2.5">
-                    <div ref={searchWrapperRef} className="relative flex-1">
-                      <Search className="w-4 h-4 text-[#f4d8cd]/45 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        ref={searchInputRef}
-                        type="text"
-                        autoComplete="off"
-                        value={username}
-                        onFocus={() => setShowRecentDropdown(true)}
-                        onChange={(e) => {
-                          setUsername(e.target.value);
-                          setShowRecentDropdown(true);
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Escape') setShowRecentDropdown(false);
-                        }}
-                        placeholder={
-                          platform === 'chesscom'
-                            ? 'Nombre de usuario en Chess.com (ej. Hikaru)...'
-                            : 'Nombre de usuario en Lichess (ej. DrNykterstein)...'
-                        }
-                        className="w-full pl-10 pr-4 py-3 text-sm bg-[#151b19] border border-[#f4d8cd]/15 rounded-lg text-[#f4d8cd] placeholder:text-[#f4d8cd]/40 focus:outline-none focus:border-[#e75a7c]"
-                      />
-                      {renderRecentDropdown()}
-                    </div>
-                    <button
-                      type="submit"
-                      disabled={loading}
-                      className="inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-[#1c2321] bg-[#edb183] hover:bg-[#f4d8cd] disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
-                    >
-                      {loading ? (
-                        <>
-                          <RotateCw className="w-4 h-4 animate-spin" />
-                          Analizando...
-                        </>
-                      ) : (
-                        <>
-                          Analizar rival
-                          <ArrowRight className="w-4 h-4" />
-                        </>
-                      )}
-                    </button>
-                  </div>
-
-                  {error && (
-                    <div
-                      role="alert"
-                      className="px-3.5 py-2.5 text-xs text-[#f4d8cd] bg-[#f15152]/15 border border-[#f15152]/40 rounded-lg"
-                    >
-                      {error}
-                    </div>
-                  )}
-
-                  {recentOpponents.length > 0 && (
-                    <div className="pt-2 border-t border-[#f4d8cd]/12">
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="inline-flex items-center gap-1.5 text-xs text-[#f4d8cd]/65">
-                          <History className="w-3.5 h-3.5 text-[#edb183]" />
-                          Oponentes recientes:
-                        </span>
-                        <button
-                          type="button"
-                          onClick={clearRecentOpponents}
-                          className="text-[11px] text-[#f4d8cd]/50 hover:text-[#f15152] transition-colors"
-                        >
-                          Limpiar
-                        </button>
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {recentOpponents.slice(0, 6).map((item) => (
-                          <div
-                            key={`${item.platform}-${item.username.toLowerCase()}`}
-                            className="inline-flex items-center bg-[#151b19] border border-[#edb183]/25 hover:border-[#edb183]/60 rounded-lg overflow-hidden transition-colors"
-                          >
-                            <button
-                              type="button"
-                              disabled={loading}
-                              onClick={() => handleSelectRecent(item)}
-                              className="px-2.5 py-1.5 text-xs font-medium text-[#f4d8cd] hover:text-[#edb183] transition-colors whitespace-nowrap disabled:opacity-50"
-                            >
-                              {item.username} ·{' '}
-                              <span className="text-[#edb183]/85">
-                                {item.platform === 'chesscom' ? 'Chess.com' : 'Lichess'}
-                              </span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => removeRecentOpponent(item)}
-                              aria-label={`Eliminar a ${item.username}`}
-                              className="pr-2 py-1.5 text-[#f4d8cd]/40 hover:text-[#f15152] transition-colors"
-                            >
-                              <X className="w-3 h-3" />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Quick Try Real Players */}
-                  <div id="ejemplos" className="pt-2 border-t border-[#f4d8cd]/12">
-                    <div className="text-xs text-[#f4d8cd]/65 mb-2">
-                      Prueba con jugadores reales al instante:
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {QUICK_PLAYERS.map((qp) => (
-                        <button
-                          key={`${qp.platform}-${qp.username}`}
-                          type="button"
-                          disabled={loading}
-                          onClick={() => handleQuickSelect(qp)}
-                          className="px-3 py-1.5 text-xs font-medium text-[#f4d8cd]/90 bg-[#151b19] hover:bg-[#1c2321] hover:border-[#edb183]/50 border border-[#f4d8cd]/15 rounded-lg transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
-                        >
-                          {qp.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </form>
-              </div>
-
-              {/* Right Column: Interactive Chessboard Preview */}
-              <div className="lg:col-span-5 bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-4 sm:p-5 flex flex-col justify-between gap-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#f4d8cd]/65">
-                  <span>Tablero de estudio interactivo</span>
-                  <div className="flex items-center gap-2">
-                    <div className="flex items-center gap-0.5 bg-[#151b19] border border-[#f4d8cd]/12 rounded-md p-0.5">
-                      <button
-                        type="button"
-                        onClick={() => setDemoIndex((i) => Math.max(0, i - 1))}
-                        disabled={demoIndex === 0}
-                        title="Retroceder jugada (←)"
-                        className="p-1 text-[#f4d8cd] hover:bg-[#1c2321] rounded disabled:opacity-35 transition-colors"
-                      >
-                        <ChevronLeft className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDemoIndex((i) => Math.min(demoHistory.length - 1, i + 1))}
-                        disabled={demoIndex >= demoHistory.length - 1}
-                        title="Avanzar jugada (→)"
-                        className="p-1 text-[#f4d8cd] hover:bg-[#1c2321] rounded disabled:opacity-35 transition-colors"
-                      >
-                        <ChevronRight className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDemoHistory([{ fen: HERO_DEMO_FEN, lastMove: { from: 'c1', to: 'e3' } }]);
-                        setDemoIndex(0);
-                      }}
-                      className="text-[#edb183] hover:text-[#f4d8cd] transition-colors"
-                    >
-                      Restablecer posición
-                    </button>
-                  </div>
-                </div>
-                <ChessBoard
-                  fen={demoFen}
-                  orientation="white"
-                  lastMove={demoLastMove}
-                  interactive={true}
-                  onMoveAttempt={(from, to, _san, nextFen) => {
-                    setDemoHistory((prev) => [
-                      ...prev.slice(0, demoIndex + 1),
-                      { fen: nextFen, lastMove: { from, to } },
-                    ]);
-                    setDemoIndex((i) => i + 1);
-                  }}
-                />
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#f4d8cd]/65 pt-2 border-t border-[#f4d8cd]/12">
-                  <span>Siciliana Najdorf · B90</span>
-                  <span className="font-mono text-[#f4d8cd]/50">Toca o arrastra para mover</span>
-                </div>
-              </div>
-            </section>
-
-            {renderProgressBanner()}
-
-            {/* 3-Column Capabilities Overview */}
-            <section
-              id="capacidades"
-              className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4 border-t border-[#f4d8cd]/12"
-            >
-              <div className="bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-6">
-                <div className="text-xs font-mono text-[#edb183] mb-2">01. Repertorio</div>
-                <h2 className="text-lg font-display font-semibold text-[#f4d8cd]">
-                  Árbol de aperturas y puntos débiles
-                </h2>
-                <p className="mt-2 text-sm text-[#f4d8cd]/70 leading-relaxed">
-                  Agrupa todas sus partidas con Blancas y Negras por código ECO y
-                  transposición exacta, señalando las variantes donde pierde más puntos.
-                </p>
-              </div>
-
-              <div className="bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-6">
-                <div className="text-xs font-mono text-[#e75a7c] mb-2">02. Psicología</div>
-                <h2 className="text-lg font-display font-semibold text-[#f4d8cd]">
-                  Previsibilidad, tilt y reloj
-                </h2>
-                <p className="mt-2 text-sm text-[#f4d8cd]/70 leading-relaxed">
-                  Calcula su índice de previsibilidad, si su rendimiento cae después de perder una
-                  partida y con qué frecuencia entra en apuros de tiempo por debajo de 15 segundos.
-                </p>
-              </div>
-
-              <div id="plataformas" className="bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-6">
-                <div className="text-xs font-mono text-[#f15152] mb-2">03. Gemelo y Estudio</div>
-                <h2 className="text-lg font-display font-semibold text-[#f4d8cd]">
-                  Practica contra el gemelo de tu rival
-                </h2>
-                <p className="mt-2 text-sm text-[#f4d8cd]/70 leading-relaxed">
-                  Juega partidas contra un bot entrenado con su repertorio real y su nivel Elo, o
-                  revisa sus líneas frente al Libro de Maestros.
-                </p>
-              </div>
-            </section>
-          </div>
-        )}
+      <main className="min-w-0 w-full max-w-[1240px] mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8">
+        {showSearch && <div className="mb-6">{renderSearchForm()}</div>}
 
         {/* Live streaming progress when refreshing inside an existing dossier */}
-        {hasDossier && renderProgressBanner()}
+        {renderProgressBanner()}
 
         {/* Inline error on populated workspace */}
-        {hasDossier && error && (
+        {error && !showSearch && (
           <div
             role="alert"
-            className="mb-6 px-4 py-3 text-xs text-[#f4d8cd] bg-[#f15152]/15 border border-[#f15152]/40 rounded-lg"
+            className="mb-6 px-4 py-3 text-xs text-ink bg-flag/15 border border-flag/40 rounded-lg"
           >
             {error}
           </div>
         )}
 
+        {!loading && notice && (
+          <div
+            role="status"
+            className="mb-6 px-4 py-3 text-xs text-ink bg-felt/12 border border-felt/40 rounded-lg"
+          >
+            {notice}
+          </div>
+        )}
+
         {/* Populated Dossier Views */}
         {!loading && hasDossier && scoutData && psychMetrics && (
-          <div>
+          <ErrorBoundary resetKey={activeTab}>
+          <Suspense
+            fallback={
+              <div role="status" className="py-16 text-center text-sm text-muted">
+                Cargando sección...
+              </div>
+            }
+          >
             {activeTab === 'overview' && (
               <PlayerOverview
                 profile={scoutData.profile}
@@ -1671,16 +1499,11 @@ export default function App() {
                 onWatchGame={handleWatchGame}
               />
             )}
-          </div>
+          </Suspense>
+          </ErrorBoundary>
         )}
       </main>
 
-      <footer className="border-t border-[#f4d8cd]/12 py-6 mt-12">
-        <div className="max-w-[1320px] mx-auto px-3 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-4 text-center sm:text-left text-xs text-[#f4d8cd]/50">
-          <span>JaqueScout · Análisis público de partidas en Chess.com y Lichess</span>
-          <span>Datos obtenidos en tiempo real mediante APIs públicas oficiales</span>
-        </div>
-      </footer>
     </div>
   );
 }

@@ -74,6 +74,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
   const [mastersMoves, setMastersMoves] = useState<MasterMoveStat[]>([]);
   const [mastersOpening, setMastersOpening] = useState<string | null>(null);
   const [loadingMasters, setLoadingMasters] = useState<boolean>(false);
+  const [mastersError, setMastersError] = useState<boolean>(false);
   const [copiedFen, setCopiedFen] = useState<boolean>(false);
 
   useEffect(() => {
@@ -129,6 +130,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
     if (!showMasters) return;
     let cancelled = false;
     setLoadingMasters(true);
+    setMastersError(false);
     fetchMastersOpening(currentFen)
       .then((data) => {
         if (cancelled) return;
@@ -136,7 +138,10 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
         setMastersOpening(data.openingName ? translateOpeningName(data.openingName) : null);
       })
       .catch(() => {
-        if (!cancelled) setMastersMoves([]);
+        if (cancelled) return;
+        setMastersMoves([]);
+        setMastersOpening(null);
+        setMastersError(true);
       })
       .finally(() => {
         if (!cancelled) setLoadingMasters(false);
@@ -147,12 +152,10 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
   }, [showMasters, currentFen]);
 
   const handleTreeStepBack = () => {
-    setTreePath((prev) => {
-      if (prev.length === 0) return prev;
-      const last = prev[prev.length - 1];
-      setTreeRedoStack((stack) => [last, ...stack]);
-      return prev.slice(0, -1);
-    });
+    if (treePath.length === 0) return;
+    const last = treePath[treePath.length - 1];
+    setTreeRedoStack((stack) => [last, ...stack]);
+    setTreePath(treePath.slice(0, -1));
   };
 
   const handleTreeStepForward = () => {
@@ -280,7 +283,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       {/* Left Column: Board & Transport Controls */}
-      <div className="lg:col-span-5 bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-4 sm:p-5">
+      <div className="lg:col-span-5 bg-paper border border-line rounded-xl p-4 sm:p-5">
         <ChessBoard
           fen={currentFen}
           orientation={orientation}
@@ -290,14 +293,14 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
         />
 
         {/* Board Controls */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#f4d8cd]/12">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-line">
           {studioTab === 'game' && parsedSelectedGame ? (
             <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => setGamePly(0)}
                 disabled={gamePly === 0}
-                className="p-2 rounded-lg text-[#f4d8cd] hover:bg-[#1c2321] disabled:opacity-35 transition-colors"
+                className="p-2 rounded-lg text-ink hover:bg-line disabled:opacity-35 transition-colors"
                 title="Inicio"
               >
                 <ChevronsLeft className="w-4 h-4" />
@@ -306,19 +309,19 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                 type="button"
                 onClick={() => setGamePly((p) => Math.max(0, p - 1))}
                 disabled={gamePly === 0}
-                className="p-2 rounded-lg text-[#f4d8cd] hover:bg-[#1c2321] disabled:opacity-35 transition-colors"
+                className="p-2 rounded-lg text-ink hover:bg-line disabled:opacity-35 transition-colors"
                 title="Jugada anterior (←)"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <span className="px-2.5 text-xs font-mono tabular-nums text-[#f4d8cd]/70">
+              <span className="px-2.5 text-xs font-mono tabular-nums text-muted">
                 {gamePly} / {parsedSelectedGame.moves.length}
               </span>
               <button
                 type="button"
                 onClick={() => setGamePly((p) => Math.min(parsedSelectedGame.moves.length, p + 1))}
                 disabled={gamePly >= parsedSelectedGame.moves.length}
-                className="p-2 rounded-lg text-[#f4d8cd] hover:bg-[#1c2321] disabled:opacity-35 transition-colors"
+                className="p-2 rounded-lg text-ink hover:bg-line disabled:opacity-35 transition-colors"
                 title="Jugada siguiente (→)"
               >
                 <ChevronRight className="w-4 h-4" />
@@ -327,7 +330,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                 type="button"
                 onClick={() => setGamePly(parsedSelectedGame.moves.length)}
                 disabled={gamePly >= parsedSelectedGame.moves.length}
-                className="p-2 rounded-lg text-[#f4d8cd] hover:bg-[#1c2321] disabled:opacity-35 transition-colors"
+                className="p-2 rounded-lg text-ink hover:bg-line disabled:opacity-35 transition-colors"
                 title="Final"
               >
                 <ChevronsRight className="w-4 h-4" />
@@ -340,7 +343,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                 onClick={handleTreeStepBack}
                 disabled={treePath.length === 0}
                 title="Retroceder jugada (←)"
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#f4d8cd] bg-[#151b19] hover:bg-[#1c2321] border border-[#f4d8cd]/10 disabled:opacity-35 transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-ink bg-well hover:bg-line border border-line disabled:opacity-35 transition-colors whitespace-nowrap shrink-0"
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
                 Atrás
@@ -350,7 +353,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                 onClick={handleTreeStepForward}
                 disabled={treeRedoStack.length === 0 && currentTreeMoves.length === 0}
                 title="Avanzar jugada (→)"
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#f4d8cd] bg-[#151b19] hover:bg-[#1c2321] border border-[#f4d8cd]/10 disabled:opacity-35 transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-ink bg-well hover:bg-line border border-line disabled:opacity-35 transition-colors whitespace-nowrap shrink-0"
               >
                 Adelante
                 <ChevronRight className="w-3.5 h-3.5" />
@@ -363,7 +366,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                 }}
                 disabled={treePath.length === 0 && treeRedoStack.length === 0}
                 title="Reiniciar tablero"
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#f4d8cd] bg-[#151b19] hover:bg-[#1c2321] border border-[#f4d8cd]/10 disabled:opacity-35 transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-ink bg-well hover:bg-line border border-line disabled:opacity-35 transition-colors whitespace-nowrap shrink-0"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
               </button>
@@ -374,7 +377,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
             <button
               type="button"
               onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-[#f4d8cd] bg-[#151b19] hover:bg-[#1c2321] border border-[#f4d8cd]/10 transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-ink bg-well hover:bg-line border border-line transition-colors whitespace-nowrap shrink-0"
               title="Girar tablero"
             >
               <FlipVertical2 className="w-3.5 h-3.5" />
@@ -383,10 +386,10 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
             <button
               type="button"
               onClick={handleCopyFen}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-[#f4d8cd] bg-[#151b19] hover:bg-[#1c2321] border border-[#f4d8cd]/10 transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-ink bg-well hover:bg-line border border-line transition-colors whitespace-nowrap shrink-0"
               title="Copiar FEN"
             >
-              {copiedFen ? <Check className="w-3.5 h-3.5 text-[#edb183]" /> : <Copy className="w-3.5 h-3.5" />}
+              {copiedFen ? <Check className="w-3.5 h-3.5 text-felt" /> : <Copy className="w-3.5 h-3.5" />}
               FEN
             </button>
           </div>
@@ -394,16 +397,16 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
       </div>
 
       {/* Right Column: Repertoire Explorer or Match Viewer */}
-      <div className="lg:col-span-7 bg-[#232b29] border border-[#f4d8cd]/12 rounded-xl p-4 sm:p-5 flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#f4d8cd]/12">
-          <div className="flex items-center gap-1 p-1 bg-[#151b19] rounded-lg border border-[#f4d8cd]/10 overflow-x-auto no-scrollbar max-w-full">
+      <div className="lg:col-span-7 bg-paper border border-line rounded-xl p-4 sm:p-5 flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-line">
+          <div className="flex items-center gap-1 p-1 bg-well rounded-lg border border-line overflow-x-auto no-scrollbar max-w-full">
             <button
               type="button"
               onClick={() => setStudioTab('tree')}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
                 studioTab === 'tree'
-                  ? 'bg-[#e75a7c] text-[#1c2321]'
-                  : 'text-[#f4d8cd]/70 hover:text-[#f4d8cd]'
+                  ? 'bg-felt text-white'
+                  : 'text-muted hover:text-ink'
               }`}
             >
               <GitBranch className="w-3.5 h-3.5" />
@@ -415,8 +418,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
               disabled={!selectedGame}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 disabled:opacity-40 ${
                 studioTab === 'game'
-                  ? 'bg-[#e75a7c] text-[#1c2321]'
-                  : 'text-[#f4d8cd]/70 hover:text-[#f4d8cd]'
+                  ? 'bg-felt text-white'
+                  : 'text-muted hover:text-ink'
               }`}
             >
               <BookOpen className="w-3.5 h-3.5" />
@@ -426,7 +429,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
 
           {studioTab === 'tree' && (
             <div className="flex flex-wrap items-center gap-2 max-w-full">
-              <div className="flex items-center gap-1 p-1 bg-[#151b19] rounded-lg border border-[#f4d8cd]/10 overflow-x-auto no-scrollbar max-w-full">
+              <div className="flex items-center gap-1 p-1 bg-well rounded-lg border border-line overflow-x-auto no-scrollbar max-w-full">
                 <button
                   type="button"
                   onClick={() => {
@@ -437,8 +440,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                   }}
                   className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 max-w-[160px] sm:max-w-[200px] truncate ${
                     repertoireColor === 'white'
-                      ? 'bg-[#f4d8cd] text-[#1c2321]'
-                      : 'text-[#f4d8cd]/70 hover:text-[#f4d8cd]'
+                      ? 'bg-felt text-white'
+                      : 'text-muted hover:text-ink'
                   }`}
                   title={`Repertorio de ${playerUsername} con Blancas`}
                 >
@@ -454,8 +457,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                   }}
                   className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 max-w-[160px] sm:max-w-[200px] truncate ${
                     repertoireColor === 'black'
-                      ? 'bg-[#edb183] text-[#1c2321]'
-                      : 'text-[#f4d8cd]/70 hover:text-[#f4d8cd]'
+                      ? 'bg-felt text-white'
+                      : 'text-muted hover:text-ink'
                   }`}
                   title={`Repertorio de ${playerUsername} con Negras`}
                 >
@@ -468,8 +471,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                 onClick={() => setShowMasters((v) => !v)}
                 className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
                   showMasters
-                    ? 'bg-[#edb183]/15 border-[#edb183]/45 text-[#edb183]'
-                    : 'bg-[#151b19] border-[#f4d8cd]/15 text-[#f4d8cd]/80 hover:text-[#f4d8cd]'
+                    ? 'bg-felt/15 border-felt/45 text-felt'
+                    : 'bg-well border-line text-ink hover:text-ink'
                 }`}
               >
                 Libro Maestros
@@ -481,7 +484,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
         {studioTab === 'tree' ? (
           <div className="flex flex-col gap-4">
             {/* Move Sequence Breadcrumbs */}
-            <div className="flex flex-wrap items-center gap-1.5 text-xs font-mono bg-[#151b19] px-3 py-2.5 rounded-lg border border-[#f4d8cd]/10 min-h-[40px]">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs font-mono bg-well px-3 py-2.5 rounded-lg border border-line min-h-[40px]">
               <button
                 type="button"
                 onClick={() => {
@@ -490,8 +493,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                     setTreePath([]);
                   }
                 }}
-                className={`px-1.5 py-0.5 rounded hover:bg-[#232b29] transition-colors ${
-                  treePath.length === 0 ? 'text-[#edb183] font-semibold' : 'text-[#f4d8cd]/70'
+                className={`px-1.5 py-0.5 rounded hover:bg-line transition-colors ${
+                  treePath.length === 0 ? 'text-felt font-semibold' : 'text-muted'
                 }`}
               >
                 Inicio
@@ -501,17 +504,17 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                 const isWhiteMove = idx % 2 === 0;
                 return (
                   <React.Fragment key={`${step.san}-${idx}`}>
-                    <span className="text-[#f4d8cd]/30">/</span>
+                    <span className="text-muted">/</span>
                     <button
                       type="button"
                       onClick={() => {
                         setTreeRedoStack((stack) => [...treePath.slice(idx + 1), ...stack]);
                         setTreePath((prev) => prev.slice(0, idx + 1));
                       }}
-                      className={`px-1.5 py-0.5 rounded hover:bg-[#232b29] transition-colors ${
+                      className={`px-1.5 py-0.5 rounded hover:bg-line transition-colors ${
                         idx === treePath.length - 1
-                          ? 'bg-[#e75a7c]/20 text-[#f4d8cd] font-semibold'
-                          : 'text-[#f4d8cd]/80'
+                          ? 'bg-felt/20 text-ink font-semibold'
+                          : 'text-ink'
                       }`}
                     >
                       {isWhiteMove ? `${moveNumber}. ` : `${moveNumber}... `}
@@ -525,41 +528,41 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
             {/* Opponent Real Repertoire Table */}
             <div>
               <div className="flex items-center justify-between mb-2">
-                <h3 className="text-sm font-semibold text-[#f4d8cd]">
+                <h3 className="text-sm font-semibold text-ink">
                   Jugadas de {playerUsername} ({repertoireColor === 'white' ? 'Blancas' : 'Negras'})
                 </h3>
-                <span className="text-xs text-[#f4d8cd]/60">
+                <span className="text-xs text-muted">
                   Haz clic en una jugada o mueve en el tablero
                 </span>
               </div>
 
               {currentTreeMoves.length === 0 ? (
-                <div className="py-10 text-center border border-dashed border-[#f4d8cd]/15 rounded-lg">
-                  <p className="text-sm text-[#f4d8cd]/70">
+                <div className="py-10 text-center border border-dashed border-line rounded-lg">
+                  <p className="text-sm text-muted">
                     No hay partidas registradas para esta posición exacta en la muestra.
                   </p>
                   <button
                     type="button"
                     onClick={() => setTreePath((p) => p.slice(0, -1))}
                     disabled={treePath.length === 0}
-                    className="mt-3 px-3 py-1.5 text-xs font-semibold text-[#1c2321] bg-[#edb183] rounded-lg hover:bg-[#f4d8cd] disabled:opacity-40"
+                    className="mt-3 px-3 py-1.5 text-xs font-semibold text-white bg-felt rounded-lg hover:bg-felt-dark disabled:opacity-40"
                   >
                     Volver a la jugada anterior
                   </button>
                 </div>
               ) : (
-                <div className="overflow-x-auto border border-[#f4d8cd]/12 rounded-lg">
+                <div className="overflow-x-auto border border-line rounded-lg">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="border-b border-[#f4d8cd]/12 bg-[#151b19] text-[11px] font-medium text-[#f4d8cd]/65">
+                      <tr className="border-b border-line bg-well text-xs font-medium text-muted">
                         <th className="py-2.5 px-3">Jugada</th>
                         <th className="py-2.5 px-3 text-right">Partidas</th>
-                        <th className="py-2.5 px-3 w-44">Resultado (V / E / D)</th>
+                        <th className="py-2.5 px-3 w-44">Resultado (V / T / D)</th>
                         <th className="py-2.5 px-3 text-right">Efectividad</th>
                         <th className="py-2.5 px-3 text-right">Partida</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#f4d8cd]/10 text-sm">
+                    <tbody className="divide-y divide-line text-sm">
                       {currentTreeMoves.slice(0, 12).map((m) => {
                         const wPct = (m.wins / m.games) * 100;
                         const dPct = (m.draws / m.games) * 100;
@@ -569,50 +572,50 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                           <tr
                             key={m.uci}
                             onClick={() => handleTreeMoveClick(m)}
-                            className="hover:bg-[#1c2321]/60 cursor-pointer transition-colors"
+                            className="hover:bg-line/60 cursor-pointer transition-colors"
                           >
-                            <td className="py-2.5 px-3 font-mono font-semibold text-[#f4d8cd]">
+                            <td className="py-2.5 px-3 font-mono font-semibold text-ink">
                               {m.san}
                             </td>
-                            <td className="py-2.5 px-3 text-right font-mono tabular-nums text-xs text-[#f4d8cd]/85">
+                            <td className="py-2.5 px-3 text-right font-mono tabular-nums text-xs text-ink">
                               {m.games}{' '}
-                              <span className="text-[#f4d8cd]/50">({m.frequency.toFixed(0)}%)</span>
+                              <span className="text-muted">({m.frequency.toFixed(0)}%)</span>
                             </td>
                             <td className="py-2.5 px-3">
-                              <div className="flex h-3 w-full rounded-sm overflow-hidden bg-[#09090b] border border-[#f4d8cd]/25">
+                              <div className="flex h-3 w-full rounded-sm overflow-hidden bg-well border border-line">
                                 {wPct > 0 && (
                                   <div
                                     style={{ width: `${wPct}%` }}
-                                    className="bg-white"
+                                    className="bg-win"
                                     title={`Victorias: ${m.wins} (${wPct.toFixed(0)}%)`}
                                   />
                                 )}
                                 {dPct > 0 && (
                                   <div
                                     style={{ width: `${dPct}%` }}
-                                    className="bg-[#737373]"
+                                    className="bg-draw"
                                     title={`Tablas: ${m.draws} (${dPct.toFixed(0)}%)`}
                                   />
                                 )}
                                 {lPct > 0 && (
                                   <div
                                     style={{ width: `${lPct}%` }}
-                                    className="bg-[#09090b]"
+                                    className="bg-loss"
                                     title={`Derrotas: ${m.losses} (${lPct.toFixed(0)}%)`}
                                   />
                                 )}
                               </div>
-                              <div className="mt-1.5 flex items-center justify-between text-[10px] font-mono tabular-nums text-[#f4d8cd]/75">
+                              <div className="mt-1.5 flex items-center justify-between text-xs font-mono tabular-nums text-muted">
                                 <span className="inline-flex items-center gap-1">
-                                  <span className="w-2 h-2 rounded-[2px] bg-white border border-[#f4d8cd]/40 inline-block" />
+                                  <span className="w-2 h-2 rounded-[2px] bg-win border border-line inline-block" />
                                   {m.wins}V
                                 </span>
                                 <span className="inline-flex items-center gap-1">
-                                  <span className="w-2 h-2 rounded-[2px] bg-[#737373] border border-[#f4d8cd]/30 inline-block" />
-                                  {m.draws}E
+                                  <span className="w-2 h-2 rounded-[2px] bg-draw border border-line inline-block" />
+                                  {m.draws}T
                                 </span>
                                 <span className="inline-flex items-center gap-1">
-                                  <span className="w-2 h-2 rounded-[2px] bg-[#09090b] border border-[#f4d8cd]/45 inline-block" />
+                                  <span className="w-2 h-2 rounded-[2px] bg-loss border border-line inline-block" />
                                   {m.losses}D
                                 </span>
                               </div>
@@ -621,10 +624,10 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                               <span
                                 className={
                                   m.scoreRate >= 55
-                                    ? 'text-[#edb183]'
+                                    ? 'text-felt'
                                     : m.scoreRate < 45
-                                    ? 'text-[#f15152]'
-                                    : 'text-[#f4d8cd]'
+                                    ? 'text-flag'
+                                    : 'text-ink'
                                 }
                               >
                                 {m.scoreRate.toFixed(1)}%
@@ -638,7 +641,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                                     e.stopPropagation();
                                     onSelectGameById(m.sampleGameId!);
                                   }}
-                                  className="text-xs text-[#e75a7c] hover:text-[#f4d8cd] font-medium"
+                                  className="text-xs text-felt hover:text-ink font-medium"
                                 >
                                   Ver
                                 </button>
@@ -654,13 +657,13 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
             </div>
 
             {showMasters && (
-              <div className="pt-3 border-t border-[#f4d8cd]/12">
+              <div className="pt-3 border-t border-line">
                 <div className="flex items-center justify-between mb-2">
-                  <h4 className="text-xs font-semibold text-[#edb183]">
+                  <h4 className="text-xs font-semibold text-felt">
                     Referencia Teórica de Maestros {mastersOpening ? `· ${mastersOpening}` : ''}
                   </h4>
                   {loadingMasters && (
-                    <span className="text-xs text-[#f4d8cd]/60">Consultando base FIDE...</span>
+                    <span className="text-xs text-muted">Consultando base FIDE...</span>
                   )}
                 </div>
                 {mastersMoves.length > 0 ? (
@@ -670,15 +673,15 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                       return (
                         <div
                           key={mm.uci}
-                          className="p-2.5 rounded-lg bg-[#151b19] border border-[#f4d8cd]/10 text-xs"
+                          className="p-2.5 rounded-lg bg-well border border-line text-xs"
                         >
                           <div className="flex items-center justify-between">
-                            <span className="font-mono font-semibold text-[#f4d8cd]">{mm.san}</span>
-                            <span className="font-mono tabular-nums text-[#f4d8cd]/60">
+                            <span className="font-mono font-semibold text-ink">{mm.san}</span>
+                            <span className="font-mono tabular-nums text-muted">
                               {totalM.toLocaleString('es-ES')}
                             </span>
                           </div>
-                          <div className="mt-1.5 flex h-2 rounded-sm overflow-hidden bg-[#09090b] border border-[#f4d8cd]/25">
+                          <div className="mt-1.5 flex h-2 rounded-sm overflow-hidden bg-ink border border-line">
                             <div
                               style={{ width: `${(mm.white / totalM) * 100}%` }}
                               className="bg-white"
@@ -686,12 +689,12 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                             />
                             <div
                               style={{ width: `${(mm.draws / totalM) * 100}%` }}
-                              className="bg-[#737373]"
+                              className="bg-stone-400"
                               title={`Tablas: ${mm.draws}`}
                             />
                             <div
                               style={{ width: `${(mm.black / totalM) * 100}%` }}
-                              className="bg-[#09090b]"
+                              className="bg-ink"
                               title={`Negras: ${mm.black}`}
                             />
                           </div>
@@ -700,28 +703,31 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                     })}
                   </div>
                 ) : !loadingMasters ? (
-                  <p className="text-xs text-[#f4d8cd]/55">Sin registros de maestros en esta posición.</p>
+                  <p className="text-xs text-muted">{mastersError
+                      ? 'El libro de maestros no está disponible ahora mismo.'
+                      : 'Sin registros de maestros en esta posición.'}
+                  </p>
                 ) : null}
               </div>
             )}
           </div>
         ) : selectedGame && parsedSelectedGame ? (
           <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-[#151b19] px-3.5 py-2.5 rounded-lg border border-[#f4d8cd]/10">
-              <div className="flex flex-wrap items-center gap-2 text-xs text-[#f4d8cd]/80">
-                <span className="text-[#f4d8cd]/55">Blancas:</span>
-                <span className="font-semibold text-[#f4d8cd]">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-well px-3.5 py-2.5 rounded-lg border border-line">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-ink">
+                <span className="text-muted">Blancas:</span>
+                <span className="font-semibold text-ink">
                   {selectedGame.playerColor === 'white' ? playerUsername : selectedGame.opponentName}
                 </span>
-                <span className="font-mono text-[#f4d8cd]/55">
+                <span className="font-mono text-muted">
                   ({selectedGame.playerColor === 'white' ? selectedGame.playerRating : selectedGame.opponentRating})
                 </span>
-                <span className="mx-1 text-[#f4d8cd]/40">vs</span>
-                <span className="text-[#f4d8cd]/55">Negras:</span>
-                <span className="font-semibold text-[#f4d8cd]">
+                <span className="mx-1 text-muted">vs</span>
+                <span className="text-muted">Negras:</span>
+                <span className="font-semibold text-ink">
                   {selectedGame.playerColor === 'black' ? playerUsername : selectedGame.opponentName}
                 </span>
-                <span className="font-mono text-[#f4d8cd]/55">
+                <span className="font-mono text-muted">
                   ({selectedGame.playerColor === 'black' ? selectedGame.playerRating : selectedGame.opponentRating})
                 </span>
               </div>
@@ -729,10 +735,10 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                 <span
                   className={`font-medium ${
                     selectedGame.result === 'win'
-                      ? 'text-[#edb183]'
+                      ? 'text-felt'
                       : selectedGame.result === 'loss'
-                      ? 'text-[#f15152]'
-                      : 'text-[#f4d8cd]/80'
+                      ? 'text-flag'
+                      : 'text-ink'
                   }`}
                 >
                   {selectedGame.result === 'win'
@@ -745,7 +751,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                   href={selectedGame.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-[#f4d8cd]/70 hover:text-[#f4d8cd] transition-colors"
+                  className="inline-flex items-center gap-1 text-muted hover:text-ink transition-colors"
                 >
                   Original
                   <ExternalLink className="w-3 h-3" />
@@ -753,18 +759,18 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
               </div>
             </div>
 
-            <div className="text-xs text-[#f4d8cd]/65">
+            <div className="text-xs text-muted">
               {selectedGame.eco} · {translateOpeningName(selectedGame.openingName)} ·{' '}
               <span className="font-mono">{selectedGame.timeControl}</span>
             </div>
 
-            <div className="max-h-[360px] overflow-y-auto border border-[#f4d8cd]/12 rounded-lg bg-[#151b19] divide-y divide-[#f4d8cd]/8">
+            <div className="max-h-[360px] overflow-y-auto border border-line rounded-lg bg-well divide-y divide-line">
               {movePairs.map((pair) => (
                 <div
                   key={pair.num}
-                  className="grid grid-cols-12 items-center text-xs font-mono hover:bg-[#1c2321]/60"
+                  className="grid grid-cols-12 items-center text-xs font-mono hover:bg-line/60"
                 >
-                  <div className="col-span-2 py-1.5 px-3 text-[#f4d8cd]/45 tabular-nums border-r border-[#f4d8cd]/10">
+                  <div className="col-span-2 py-1.5 px-3 text-muted tabular-nums border-r border-line">
                     {pair.num}.
                   </div>
                   <button
@@ -773,13 +779,13 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                     onClick={() => pair.white && setGamePly(pair.white.ply)}
                     className={`col-span-5 py-1.5 px-3 text-left flex items-center justify-between transition-colors ${
                       pair.white && gamePly === pair.white.ply
-                        ? 'bg-[#e75a7c]/25 text-[#f4d8cd] font-semibold'
-                        : 'text-[#f4d8cd]/85 hover:bg-[#232b29]'
+                        ? 'bg-felt/25 text-ink font-semibold'
+                        : 'text-ink hover:bg-line'
                     }`}
                   >
                     <span>{pair.white?.san || ''}</span>
                     {pair.white?.clockSec !== undefined && (
-                      <span className="text-[11px] text-[#f4d8cd]/50 tabular-nums">
+                      <span className="text-xs text-muted tabular-nums">
                         {formatClock(pair.white.clockSec)}
                       </span>
                     )}
@@ -791,13 +797,13 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                     disabled={!pair.black}
                     className={`col-span-5 py-1.5 px-3 text-left flex items-center justify-between transition-colors ${
                       pair.black && gamePly === pair.black.ply
-                        ? 'bg-[#e75a7c]/25 text-[#f4d8cd] font-semibold'
-                        : 'text-[#f4d8cd]/85 hover:bg-[#232b29] disabled:hover:bg-transparent'
+                        ? 'bg-felt/25 text-ink font-semibold'
+                        : 'text-ink hover:bg-line disabled:hover:bg-transparent'
                     }`}
                   >
                     <span>{pair.black?.san || ''}</span>
                     {pair.black?.clockSec !== undefined && (
-                      <span className="text-[11px] text-[#f4d8cd]/50 tabular-nums">
+                      <span className="text-xs text-muted tabular-nums">
                         {formatClock(pair.black.clockSec)}
                       </span>
                     )}
@@ -807,7 +813,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
             </div>
           </div>
         ) : (
-          <div className="py-12 text-center text-sm text-[#f4d8cd]/65">
+          <div className="py-12 text-center text-sm text-muted">
             Selecciona una partida del historial para reproducirla jugada por jugada.
           </div>
         )}
