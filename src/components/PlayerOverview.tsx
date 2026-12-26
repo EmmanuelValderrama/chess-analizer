@@ -19,6 +19,7 @@ import type {
   PsychologicalMetrics,
 } from '../types/chess';
 import { PreMatchChecklist } from './PreMatchChecklist';
+import { HourlyMatchupPanel } from './HourlyMatchupPanel';
 import { GambitsTrapsPanel } from './GambitsTrapsPanel';
 import { TimeManagementPanel } from './TimeManagementPanel';
 import { FrequentOpponentsPanel } from './FrequentOpponentsPanel';
@@ -306,10 +307,10 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
     label: string;
     color: string;
   }> = [
-    { key: 'bullet', label: 'Bullet', color: '#b8352b' },
-    { key: 'blitz', label: 'Blitz', color: '#1f5c43' },
-    { key: 'rapid', label: 'Rápidas', color: '#c07f0c' },
-    { key: 'classical', label: 'Clásicas', color: '#3b6ea5' },
+    { key: 'bullet', label: 'Bullet', color: 'var(--series-bullet)' },
+    { key: 'blitz', label: 'Blitz', color: 'var(--series-blitz)' },
+    { key: 'rapid', label: 'Rápidas', color: 'var(--series-rapid)' },
+    { key: 'classical', label: 'Clásicas', color: 'var(--series-classical)' },
   ];
 
   const availableEloSpeeds = speedConfigs.filter(
@@ -790,6 +791,11 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
         </div>
       </section>
 
+      {/* Mejor hora para enfrentarlo */}
+      <HourlyMatchupPanel
+        playerUsername={profile.username}
+        hourlyActivity={metrics.hourlyActivity}
+      />
         </>
       )}
 
@@ -900,7 +906,7 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
                     y1={16}
                     x2={chartWidth - 12}
                     y2={16}
-                    stroke="rgba(23,40,31,0.10)"
+                    stroke="var(--color-line)"
                     strokeDasharray="3 3"
                   />
                   <line
@@ -908,7 +914,7 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
                     y1={chartHeight / 2}
                     x2={chartWidth - 12}
                     y2={chartHeight / 2}
-                    stroke="rgba(23,40,31,0.08)"
+                    stroke="var(--color-line)"
                     strokeDasharray="3 3"
                   />
                   <line
@@ -916,14 +922,14 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
                     y1={chartHeight - 16}
                     x2={chartWidth - 12}
                     y2={chartHeight - 16}
-                    stroke="rgba(23,40,31,0.14)"
+                    stroke="var(--color-line)"
                     strokeDasharray="3 3"
                   />
 
                   <text
                     x="12"
                     y="12"
-                    fill="rgba(23,40,31,0.45)"
+                    fill="var(--color-muted)"
                     fontSize="10"
                     fontFamily="monospace"
                   >
@@ -932,7 +938,7 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
                   <text
                     x="12"
                     y={chartHeight - 3}
-                    fill="rgba(23,40,31,0.45)"
+                    fill="var(--color-muted)"
                     fontSize="10"
                     fontFamily="monospace"
                   >

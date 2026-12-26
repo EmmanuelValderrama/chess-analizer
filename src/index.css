@@ -15,6 +15,16 @@
   --color-win: #2c7a58;
   --color-draw: #75837b;
   --color-loss: #c04a3c;
+  /* Superficie verde grande: portada y barra lateral. */
+  --color-table: #1f5c43;
+
+  /* Como texto o borde, estos tonos se aclaran en modo oscuro;
+     como fondo siguen admitiendo texto blanco. */
+  --text-color-felt: #1f5c43;
+  --text-color-flag: #b8352b;
+  --border-color-felt: #1f5c43;
+  --border-color-flag: #b8352b;
+  --ring-color-felt: #1f5c43;
 
   --font-display: 'Gabarito', system-ui, sans-serif;
   --font-sans: 'Atkinson Hyperlegible Next', system-ui, sans-serif;
@@ -25,6 +35,37 @@
   --text-xs--line-height: 1.45;
   --text-sm: 0.9375rem;
   --text-sm--line-height: 1.5;
+}
+
+/* Colores de las líneas del gráfico de Elo. */
+:root {
+  color-scheme: light;
+  --series-bullet: #b8352b;
+  --series-blitz: #1f5c43;
+  --series-rapid: #c07f0c;
+  --series-classical: #3b6ea5;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-page: #0f1713;
+  --color-paper: #18231d;
+  --color-well: #202d26;
+  --color-line: #34443b;
+  --color-ink: #e6eee9;
+  --color-muted: #a3b4aa;
+  --color-felt: #2a7455;
+  --color-felt-dark: #1f5c43;
+  --color-table: #12291f;
+  --text-color-felt: #7fd0a9;
+  --text-color-flag: #f2938a;
+  --border-color-felt: #5fae89;
+  --border-color-flag: #d9695e;
+  --ring-color-felt: #5fae89;
+  --series-bullet: #ec7a6e;
+  --series-blitz: #6cc79b;
+  --series-rapid: #e3a63a;
+  --series-classical: #79a9dd;
 }
 
 @layer base {
@@ -57,6 +98,10 @@
   }
 }
 
+.theme-switching *, .theme-switching ::before, .theme-switching ::after {
+  transition: none !important;
+}
+
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
@@ -75,12 +120,12 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(23, 40, 31, 0.25);
+  background: color-mix(in srgb, var(--color-ink) 25%, transparent);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(23, 40, 31, 0.45);
+  background: color-mix(in srgb, var(--color-ink) 45%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {

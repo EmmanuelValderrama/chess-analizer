@@ -681,7 +681,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                               {totalM.toLocaleString('es-ES')}
                             </span>
                           </div>
-                          <div className="mt-1.5 flex h-2 rounded-sm overflow-hidden bg-ink border border-line">
+                          <div className="mt-1.5 flex h-2 rounded-sm overflow-hidden bg-[#17281f] border border-line">
                             <div
                               style={{ width: `${(mm.white / totalM) * 100}%` }}
                               className="bg-white"
@@ -694,7 +694,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                             />
                             <div
                               style={{ width: `${(mm.black / totalM) * 100}%` }}
-                              className="bg-ink"
+                              className="bg-[#17281f]"
                               title={`Negras: ${mm.black}`}
                             />
                           </div>
