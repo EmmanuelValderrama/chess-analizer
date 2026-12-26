@@ -34,6 +34,7 @@ import {
   type ParsedGameData,
 } from './utils/chessAnalytics';
 import { ChessBoard } from './components/ChessBoard';
+import { ThemeToggle } from './components/ThemeToggle';
 import { detectGambitsAndTraps } from './utils/gambitDetector';
 import {
   analyzeEndgamesChunked,
@@ -1205,9 +1206,10 @@ export default function App() {
 
   if (!hasDossier) {
     return (
-      <div className="min-h-screen bg-felt text-white flex flex-col">
-        <header className="w-full max-w-[1240px] mx-auto px-4 sm:px-8 pt-6">
+      <div className="min-h-screen bg-table text-white flex flex-col">
+        <header className="w-full max-w-[1240px] mx-auto px-4 sm:px-8 pt-6 flex items-center justify-between gap-3">
           <span className="text-2xl font-display font-bold">JaqueScout</span>
+          <ThemeToggle />
         </header>
 
         <main className="flex-1 w-full max-w-[1240px] mx-auto px-4 sm:px-8 py-8 sm:py-12 grid grid-cols-1 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] gap-10 lg:gap-16 items-center">
@@ -1276,7 +1278,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
-      <aside className="bg-felt text-white lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto px-4 lg:px-5 py-3 lg:py-6 flex flex-col gap-3 lg:gap-7">
+      <aside className="bg-table text-white lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto px-4 lg:px-5 py-3 lg:py-6 flex flex-col gap-3 lg:gap-7">
         <div className="flex lg:flex-col items-center lg:items-stretch justify-between gap-3">
           <button
             type="button"
@@ -1286,14 +1288,17 @@ export default function App() {
           >
             JaqueScout
           </button>
-          <button
-            type="button"
-            aria-expanded={showSearch}
-            onClick={() => setShowSearch((v) => !v)}
-            className="px-4 py-2.5 text-sm font-semibold text-ink bg-brass hover:bg-white rounded-xl transition-colors"
-          >
-            Cambiar rival
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-expanded={showSearch}
+              onClick={() => setShowSearch((v) => !v)}
+              className="px-4 py-2.5 text-sm font-semibold text-[#17281f] bg-brass hover:bg-white rounded-xl transition-colors lg:flex-1"
+            >
+              Cambiar rival
+            </button>
+            <ThemeToggle />
+          </div>
         </div>
 
         <nav aria-label="Secciones" className="grid grid-cols-4 lg:flex lg:flex-col gap-1">
