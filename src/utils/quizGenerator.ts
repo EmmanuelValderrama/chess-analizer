@@ -34,6 +34,8 @@ export interface QuizPuzzle {
   explanation: string;
   sourceGame?: NormalizedGame;
   sourcePly?: number;
+  /** La solución ya se contrastó con Stockfish. */
+  engineChecked?: boolean;
 }
 
 const PIECE_VALUES: Record<PieceSymbol, number> = {
@@ -349,7 +351,7 @@ function evaluateCandidateMoves(fen: string, verify2Ply = false): RankedMove[] {
   }
 }
 
-function buildHintForMove(
+export function buildHintForMove(
   san: string,
   from: string,
   move: { captured?: boolean; san: string }

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import {
   ArrowRight,
@@ -26,6 +26,16 @@ import {
   extractBlunderQuizPuzzlesChunked,
   type QuizPuzzle,
 } from '../utils/quizGenerator';
+import { reviewPuzzleCached } from '../utils/quizReview';
+import {
+  cardToPuzzle,
+  dueCards,
+  loadDeck,
+  recordHit,
+  recordMiss,
+  saveDeck,
+  type ReviewDeck,
+} from '../utils/spacedReview';
 import { ChessBoard } from './ChessBoard';
 
 interface PreMatchQuizProps {
@@ -40,7 +50,7 @@ interface PreMatchQuizProps {
   onPlayTwin: () => void;
 }
 
-type CategoryFilter = 'all' | 'gambits' | 'weaknesses' | 'blunders';
+type CategoryFilter = 'review' | 'all' | 'gambits' | 'weaknesses' | 'blunders';
 type ColorFilter = 'all' | 'white' | 'black';
 
 export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
@@ -114,7 +124,47 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
     return merged;
   }, [instantPuzzles, blunderPuzzles]);
 
-  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
+  // Lo fallado vuelve días después. La lista de hoy se fija al abrirla: si no, un ejercicio
+  // desaparecería al acertarlo, antes de poder leer la explicación.
+  const [deck, setDeck] = useState<ReviewDeck>(() => loadDeck(profile));
+  const [reviewPuzzles, setReviewPuzzles] = useState<QuizPuzzle[]>(() =>
+    dueCards(deck, Date.now()).map((card) => cardToPuzzle(card, games))
+  );
+  const [saveFailed, setSaveFailed] = useState<boolean>(false);
+  const dueCount = dueCards(deck, Date.now()).length;
+  const missedRef = useRef<boolean>(false);
+
+  const deckRef = useRef<ReviewDeck>(deck);
+
+  const updateDeck = (change: (prev: ReviewDeck) => ReviewDeck) => {
+    const next = change(deckRef.current);
+    if (next === deckRef.current) return;
+    deckRef.current = next;
+    setDeck(next);
+    setSaveFailed(!saveDeck(profile, next));
+  };
+
+  const registerMiss = (puzzle: QuizPuzzle) => {
+    if (missedRef.current) return;
+    missedRef.current = true;
+    updateDeck((prev) => recordMiss(prev, puzzle, Date.now()));
+  };
+
+  // Resultado de Stockfish por ejercicio; null si no había ningún error que castigar.
+  const [checks, setChecks] = useState<Record<string, QuizPuzzle | null>>({});
+  const [engineDown, setEngineDown] = useState<boolean>(false);
+  const checkingRef = useRef<boolean>(false);
+  const mountedRef = useRef<boolean>(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>(
+    reviewPuzzles.length > 0 ? 'review' : 'all'
+  );
   const [colorFilter, setColorFilter] = useState<ColorFilter>('all');
   // Se sigue el ejercicio por id: la lista crece mientras se buscan errores y un índice
   // cambiaría la posición en mitad de la resolución.
@@ -132,8 +182,17 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
   const [wrongSan, setWrongSan] = useState<string>('');
   const [showHint, setShowHint] = useState<boolean>(false);
 
+  const applyChecks = (list: QuizPuzzle[]) =>
+    list.flatMap((p) => {
+      const checked = checks[p.id];
+      return checked === null ? [] : [checked ?? p];
+    });
+  const usablePuzzles = useMemo(() => applyChecks(allPuzzles), [allPuzzles, checks]);
+  const usableReview = useMemo(() => applyChecks(reviewPuzzles), [reviewPuzzles, checks]);
+
   const filteredPuzzles = useMemo(() => {
-    return allPuzzles.filter((p) => {
+    const source = categoryFilter === 'review' ? usableReview : usablePuzzles;
+    return source.filter((p) => {
       if (categoryFilter === 'gambits' && p.category !== 'gambito' && p.category !== 'trampa') {
         return false;
       }
@@ -148,13 +207,44 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
       }
       return true;
     });
-  }, [allPuzzles, categoryFilter, colorFilter]);
+  }, [usablePuzzles, usableReview, categoryFilter, colorFilter]);
 
   const safeIndex = Math.max(
     0,
     filteredPuzzles.findIndex((p) => p.id === activeId)
   );
   const activePuzzle: QuizPuzzle | null = filteredPuzzles[safeIndex] || null;
+
+  const isChecked = (p: QuizPuzzle) => Boolean(p.engineChecked) || p.id in checks;
+  const activeReady = !activePuzzle || engineDown || isChecked(activePuzzle);
+
+  // Comprueba las soluciones de una en una, empezando por el ejercicio abierto.
+  useEffect(() => {
+    if (engineDown || checkingRef.current) return;
+    const target =
+      activePuzzle && !isChecked(activePuzzle)
+        ? activePuzzle
+        : [...usableReview, ...usablePuzzles].find((p) => !isChecked(p));
+    if (!target) return;
+    checkingRef.current = true;
+    reviewPuzzleCached(target)
+      .then((checked) => {
+        checkingRef.current = false;
+        if (!mountedRef.current) return;
+        setChecks((prev) => ({ ...prev, [target.id]: checked }));
+        if (checked === null) {
+          updateDeck((prev) => {
+            if (!prev[target.id]) return prev;
+            const { [target.id]: _rejected, ...others } = prev;
+            return others;
+          });
+        }
+      })
+      .catch(() => {
+        checkingRef.current = false;
+        if (mountedRef.current) setEngineDown(true);
+      });
+  }, [activePuzzle?.id, checks, usablePuzzles, usableReview, engineDown]);
 
   const goToPuzzle = (index: number) => setActiveId(filteredPuzzles[index]?.id ?? null);
 
@@ -168,6 +258,7 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
 
   useEffect(() => {
     if (!activePuzzle) return;
+    missedRef.current = false;
     setBoardFen(activePuzzle.fen);
     setBoardLastMove(
       activePuzzle.rivalLastMove
@@ -180,7 +271,7 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
   }, [activePuzzle?.id]);
 
   const handleMoveAttempt = (from: string, to: string, san: string, nextFen: string) => {
-    if (!activePuzzle) return;
+    if (!activePuzzle || !activeReady) return;
     if (status === 'solved' || status === 'revealed') return;
 
     const uciBase = `${from}${to}`;
@@ -206,6 +297,9 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
       setBoardLastMove({ from, to });
       setStatus('solved');
       setWrongSan('');
+      if (!missedRef.current) {
+        updateDeck((prev) => recordHit(prev, activePuzzle.id, Date.now()));
+      }
 
       setResultsById((prev) => {
         if (prev[activePuzzle.id]) return prev;
@@ -223,6 +317,7 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
         });
       }
     } else {
+      registerMiss(activePuzzle);
       setWrongSan(san);
       setStatus('wrong');
       setCurrentStreak(0);
@@ -230,7 +325,8 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
   };
 
   const handleRevealSolution = () => {
-    if (!activePuzzle) return;
+    if (!activePuzzle || !activeReady) return;
+    registerMiss(activePuzzle);
     try {
       const ch = new Chess(activePuzzle.fen);
       const m = ch.move({
@@ -261,6 +357,8 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
     setResultsById({});
     setCurrentStreak(0);
     goToPuzzle(0);
+    missedRef.current = false;
+    setReviewPuzzles(dueCards(deck, Date.now()).map((card) => cardToPuzzle(card, games)));
     if (activePuzzle) {
       setBoardFen(activePuzzle.fen);
       setBoardLastMove(
@@ -292,7 +390,8 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
               </h2>
             </div>
             <p className="text-xs text-muted mt-0.5">
-              Posiciones sacadas de sus gambitos, aperturas débiles y errores reales.
+              Posiciones sacadas de sus gambitos, aperturas débiles y errores reales. Lo que falles
+              vuelve a salir otro día.
             </p>
           </div>
 
@@ -317,7 +416,8 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
             <div className="flex items-center gap-1 p-1 bg-well rounded-lg border border-line overflow-x-auto no-scrollbar max-w-full">
               {(
                 [
-                  { id: 'all', label: `Todos (${allPuzzles.length})` },
+                  { id: 'review', label: `Para repasar (${dueCount})` },
+                  { id: 'all', label: `Todos (${usablePuzzles.length})` },
                   { id: 'gambits', label: 'Gambitos y trampas' },
                   { id: 'weaknesses', label: 'Debilidades' },
                   { id: 'blunders', label: 'Errores reales' },
@@ -326,7 +426,14 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
                 <button
                   key={cat.id}
                   type="button"
-                  onClick={() => setCategoryFilter(cat.id)}
+                  onClick={() => {
+                    if (cat.id === 'review' && categoryFilter !== 'review') {
+                      setReviewPuzzles(
+                        dueCards(deck, Date.now()).map((card) => cardToPuzzle(card, games))
+                      );
+                    }
+                    setCategoryFilter(cat.id);
+                  }}
                   className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
                     categoryFilter === cat.id
                       ? 'bg-felt text-white'
@@ -381,9 +488,24 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
         </div>
       </section>
 
+      {(engineDown || saveFailed) && (
+        <div role="status" className="px-4 py-3 text-xs text-ink bg-flag/10 border border-flag/40 rounded-lg">
+          {saveFailed
+            ? 'El navegador no dejó guardar el repaso: lo que falles hoy no volverá a salir.'
+            : 'No se pudo cargar Stockfish: las soluciones no están comprobadas.'}
+        </div>
+      )}
+
       {!activePuzzle ? (
         <section className="bg-paper border border-line rounded-xl p-10 text-center flex flex-col items-center gap-3">
-          {scanningBlunders ? (
+          {categoryFilter === 'review' ? (
+            <>
+              <CheckCircle2 className="w-7 h-7 text-felt" />
+              <p className="text-sm text-ink">
+                No tienes nada que repasar hoy. Lo que falles en el quiz volverá a salir aquí.
+              </p>
+            </>
+          ) : scanningBlunders ? (
             <>
               <RotateCw className="w-6 h-6 text-felt animate-spin" />
               <p className="text-sm text-ink">
@@ -420,7 +542,7 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
               fen={boardFen || activePuzzle.fen}
               orientation={activePuzzle.userColor}
               lastMove={boardLastMove}
-              interactive={status === 'playing' || status === 'wrong'}
+              interactive={activeReady && (status === 'playing' || status === 'wrong')}
               allowedColor={activePuzzle.userColor === 'white' ? 'w' : 'b'}
               onMoveAttempt={handleMoveAttempt}
             />
@@ -430,7 +552,9 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
                 Tú · {activePuzzle.userColor === 'white' ? 'Blancas' : 'Negras'}
               </span>
               <span className="text-muted">
-                {status === 'playing' || status === 'wrong'
+                {!activeReady
+                  ? 'Comprobando la solución con Stockfish...'
+                  : status === 'playing' || status === 'wrong'
                   ? 'Mueve una pieza para responder'
                   : 'Ejercicio completado'}
               </span>
@@ -516,6 +640,21 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
                     <p className="mt-1 text-xs text-ink leading-relaxed">
                       {activePuzzle.explanation}
                     </p>
+                    {deck[activePuzzle.id] ? (
+                      <p className="mt-1 text-xs text-muted">
+                        Próximo repaso:{' '}
+                        {new Date(deck[activePuzzle.id].dueAt).toLocaleDateString('es-ES', {
+                          weekday: 'long',
+                          day: 'numeric',
+                          month: 'long',
+                        })}
+                        .
+                      </p>
+                    ) : categoryFilter === 'review' ? (
+                      <p className="mt-1 text-xs text-muted">
+                        Aprendido: sale de tu lista de repaso.
+                      </p>
+                    ) : null}
                   </div>
                 </div>
 
@@ -564,8 +703,11 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
                   <>
                     <button
                       type="button"
-                      onClick={() => setShowHint(true)}
-                      disabled={showHint}
+                      onClick={() => {
+                        registerMiss(activePuzzle);
+                        setShowHint(true);
+                      }}
+                      disabled={showHint || !activeReady}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-ink bg-well hover:bg-line border border-line rounded-lg disabled:opacity-45 transition-colors whitespace-nowrap"
                     >
                       <Lightbulb className="w-3.5 h-3.5 text-felt" />
@@ -574,7 +716,8 @@ export const PreMatchQuiz: React.FC<PreMatchQuizProps> = ({
                     <button
                       type="button"
                       onClick={handleRevealSolution}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-ink bg-well hover:bg-line border border-line rounded-lg transition-colors whitespace-nowrap"
+                      disabled={!activeReady}
+                      className="disabled:opacity-45 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-ink bg-well hover:bg-line border border-line rounded-lg transition-colors whitespace-nowrap"
                     >
                       <Eye className="w-3.5 h-3.5 text-felt" />
                       Ver solución

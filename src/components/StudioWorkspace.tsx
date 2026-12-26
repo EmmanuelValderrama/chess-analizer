@@ -11,6 +11,7 @@ import {
   BookOpen,
   GitBranch,
   ExternalLink,
+  BookmarkPlus,
 } from 'lucide-react';
 import type { MasterMoveStat, NormalizedGame, TreeMoveStat } from '../types/chess';
 import {
@@ -22,6 +23,8 @@ import {
 import { translateOpeningName } from '../utils/ecoNamesEs';
 import { fetchMastersOpening } from '../utils/clientChessApi';
 import { ChessBoard } from './ChessBoard';
+import { EnginePanel, EvalBar, useEngine } from './EnginePanel';
+import { addPrepLine, type PrepHandle } from '../utils/rivalPrep';
 
 interface StudioWorkspaceProps {
   playerUsername: string;
@@ -32,6 +35,7 @@ interface StudioWorkspaceProps {
   initialRepertoireColor?: 'white' | 'black';
   initialPath?: Array<{ san: string; fen: string; from: string; to: string }>;
   initialGamePly?: number;
+  prepHandle: PrepHandle;
   onClearSelectedGame: () => void;
   onSelectGameById: (gameId: string) => void;
 }
@@ -53,6 +57,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
   initialRepertoireColor = 'white',
   initialPath,
   initialGamePly = 0,
+  prepHandle: { prep, updatePrep },
   onClearSelectedGame,
   onSelectGameById,
 }) => {
@@ -108,6 +113,14 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
     if (treePath.length === 0) return INITIAL_FEN;
     return treePath[treePath.length - 1].fen;
   }, [studioTab, parsedSelectedGame, gamePly, treePath]);
+
+  const [engineOn, setEngineOn] = useState<boolean>(false);
+  const engine = useEngine(currentFen, engineOn);
+
+  const pathSans = treePath.map((step) => step.san);
+  const lineSaved = prep.lines.some(
+    (line) => line.rivalColor === repertoireColor && line.moves.join(' ') === pathSans.join(' ')
+  );
 
   const currentLastMove = useMemo(() => {
     if (studioTab === 'game' && parsedSelectedGame) {
@@ -284,13 +297,18 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       {/* Left Column: Board & Transport Controls */}
       <div className="lg:col-span-5 bg-paper border border-line rounded-xl p-4 sm:p-5">
-        <ChessBoard
-          fen={currentFen}
-          orientation={orientation}
-          lastMove={currentLastMove}
-          interactive={true}
-          onMoveAttempt={handleBoardMoveAttempt}
-        />
+        <div className="flex gap-2">
+          {engineOn && <EvalBar engine={engine} orientation={orientation} />}
+          <div className="flex-1 min-w-0">
+            <ChessBoard
+              fen={currentFen}
+              orientation={orientation}
+              lastMove={currentLastMove}
+              interactive={true}
+              onMoveAttempt={handleBoardMoveAttempt}
+            />
+          </div>
+        </div>
 
         {/* Board Controls */}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-line">
@@ -373,7 +391,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
             </div>
           )}
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))}
@@ -392,8 +410,32 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
               {copiedFen ? <Check className="w-3.5 h-3.5 text-felt" /> : <Copy className="w-3.5 h-3.5" />}
               FEN
             </button>
+            {studioTab === 'tree' && (
+              <button
+                type="button"
+                disabled={treePath.length === 0 || lineSaved}
+                onClick={() => updatePrep((prev) => addPrepLine(prev, repertoireColor, pathSans))}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-ink bg-well hover:bg-line border border-line disabled:opacity-45 transition-colors whitespace-nowrap shrink-0"
+                title="Guardar esta línea en tu preparación contra este rival"
+              >
+                {lineSaved ? (
+                  <Check className="w-3.5 h-3.5 text-felt" />
+                ) : (
+                  <BookmarkPlus className="w-3.5 h-3.5" />
+                )}
+                {lineSaved ? 'Guardada' : 'Guardar línea'}
+              </button>
+            )}
           </div>
         </div>
+
+        <EnginePanel
+          fen={currentFen}
+          engine={engine}
+          enabled={engineOn}
+          onToggle={() => setEngineOn((on) => !on)}
+          onPlayMove={handleBoardMoveAttempt}
+        />
       </div>
 
       {/* Right Column: Repertoire Explorer or Match Viewer */}
