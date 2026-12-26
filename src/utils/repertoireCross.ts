@@ -101,7 +101,7 @@ function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val));
 }
 
-function formatHour12h(hour: number): string {
+export function formatHour12h(hour: number): string {
   const normalized = ((hour % 24) + 24) % 24;
   const period = normalized >= 12 ? 'PM' : 'AM';
   const h12 = normalized % 12 === 0 ? 12 : normalized % 12;

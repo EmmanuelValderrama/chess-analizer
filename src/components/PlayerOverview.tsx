@@ -19,6 +19,7 @@ import type {
   PsychologicalMetrics,
 } from '../types/chess';
 import { PreMatchChecklist } from './PreMatchChecklist';
+import { HourlyMatchupPanel } from './HourlyMatchupPanel';
 import { GambitsTrapsPanel } from './GambitsTrapsPanel';
 import { TimeManagementPanel } from './TimeManagementPanel';
 import { FrequentOpponentsPanel } from './FrequentOpponentsPanel';
@@ -790,6 +791,11 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
         </div>
       </section>
 
+      {/* Mejor hora para enfrentarlo */}
+      <HourlyMatchupPanel
+        playerUsername={profile.username}
+        hourlyActivity={metrics.hourlyActivity}
+      />
         </>
       )}
 
