@@ -25,10 +25,12 @@ import { GambitsTrapsPanel } from './GambitsTrapsPanel';
 import { TimeManagementPanel } from './TimeManagementPanel';
 import { FrequentOpponentsPanel } from './FrequentOpponentsPanel';
 import { RepertoireShiftsPanel } from './RepertoireShiftsPanel';
+import { DailyVolumePanel } from './DailyVolumePanel';
 import type { PrepHandle } from '../utils/rivalPrep';
 import type { GambitsByRole } from '../utils/gambitDetector';
 import type { TimeManagementReport } from '../utils/timeAnalytics';
 import type { ParsedGameData } from '../utils/chessAnalytics';
+import { computeDailyVolume } from '../utils/dailyVolume';
 import { downloadOpponentPgn } from '../utils/pgnExport';
 
 function formatHour12h(hour: number): string {
@@ -222,6 +224,11 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
 
     return { dayMap, months };
   }, [games]);
+
+  const dailyVolume = useMemo(
+    () => computeDailyVolume(games, profile),
+    [games, profile]
+  );
 
   const [view, setView] = useState<(typeof OVERVIEW_VIEWS)[number]['id']>('plan');
   const [selectedMonthKey, setSelectedMonthKey] = useState<string>(
@@ -447,6 +454,30 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
                 )}
                 <span aria-hidden="true">·</span>
                 <span className="font-mono tabular-nums">{analyzedCount} partidas analizadas</span>
+                {dailyVolume.totalGames > 0 && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setView('plan');
+                        window.setTimeout(() => {
+                          document
+                            .getElementById('partidas-por-dia')
+                            ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }, 60);
+                      }}
+                      className="font-mono tabular-nums text-felt hover:text-ink underline-offset-2 hover:underline transition-colors"
+                      title="Ver desglose detallado de partidas por día"
+                    >
+                      {(dailyVolume.avgPerCalendarDay >= 1
+                        ? dailyVolume.avgPerCalendarDay.toFixed(1)
+                        : dailyVolume.avgPerCalendarDay.toFixed(2)
+                      ).replace('.', ',')}{' '}
+                      partidas/día
+                    </button>
+                  </>
+                )}
                 <span aria-hidden="true">·</span>
                 <a
                   href={profile.profileUrl}
@@ -811,6 +842,9 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
         playerUsername={profile.username}
         hourlyActivity={metrics.hourlyActivity}
       />
+
+      {/* Partidas por día en promedio */}
+      <DailyVolumePanel playerUsername={profile.username} stats={dailyVolume} />
         </>
       )}
 
