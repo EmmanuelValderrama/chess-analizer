@@ -98,6 +98,23 @@
   }
 }
 
+/* La ficha se imprime siempre en claro, también con el modo oscuro puesto. */
+@media print {
+  :root[data-theme] {
+    color-scheme: light;
+    --color-page: #ffffff;
+    --color-paper: #ffffff;
+    --color-line: #b9c4bd;
+    --color-ink: #17281f;
+    --color-muted: #3f4d45;
+  }
+
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+}
+
 .theme-switching *, .theme-switching ::before, .theme-switching ::after {
   transition: none !important;
 }

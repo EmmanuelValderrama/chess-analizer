@@ -9,6 +9,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Printer,
   Check,
 } from 'lucide-react';
 import type {
@@ -24,6 +25,7 @@ import { GambitsTrapsPanel } from './GambitsTrapsPanel';
 import { TimeManagementPanel } from './TimeManagementPanel';
 import { FrequentOpponentsPanel } from './FrequentOpponentsPanel';
 import { RepertoireShiftsPanel } from './RepertoireShiftsPanel';
+import type { PrepHandle } from '../utils/rivalPrep';
 import type { GambitsByRole } from '../utils/gambitDetector';
 import type { TimeManagementReport } from '../utils/timeAnalytics';
 import type { ParsedGameData } from '../utils/chessAnalytics';
@@ -83,6 +85,8 @@ interface PlayerOverviewProps {
   timeReport: TimeManagementReport | null;
   timeAnalyzing: boolean;
   analyzedCount: number;
+  prepHandle: PrepHandle;
+  onOpenSheet: () => void;
   onExploreOpening: (opening: OpeningSummary) => void;
   onWatchGame: (game: NormalizedGame) => void;
   onScoutOpponent: (username: string, platform: Platform) => void;
@@ -153,6 +157,8 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
   timeReport,
   timeAnalyzing,
   analyzedCount,
+  prepHandle,
+  onOpenSheet,
   onExploreOpening,
   onWatchGame,
   onScoutOpponent,
@@ -472,6 +478,14 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
                       Hacer el quiz
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={onOpenSheet}
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 text-xs font-semibold text-ink bg-well hover:bg-line border border-line hover:border-felt/60 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-felt" />
+                    Ficha para imprimir
+                  </button>
                   {games.length > 0 && (
                     <button
                       type="button"
@@ -556,6 +570,7 @@ export const PlayerOverview: React.FC<PlayerOverviewProps> = ({
         metrics={metrics}
         weaknesses={weaknesses}
         strengths={strengths}
+        prepHandle={prepHandle}
         onExploreOpening={onExploreOpening}
         onPlayTwin={onPlayTwin}
       />

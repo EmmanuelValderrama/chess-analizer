@@ -4,6 +4,8 @@ import {
   BookOpen,
   Bot,
   CircleHelp,
+  NotebookPen,
+  Medal,
   Crown,
   LayoutDashboard,
   List,
@@ -46,6 +48,11 @@ import {
 } from './utils/timeAnalytics';
 import { startScoutStream, type ScoutStreamHandle } from './utils/clientChessApi';
 import { buildSharedSearch, parseSharedSearch } from './utils/shareLink';
+import { buildPreMatchPlan } from './utils/preMatchPlan';
+import { digestRepertoire } from './utils/repertoireDigest';
+import { useRivalPrep } from './utils/rivalPrep';
+import { listDueReviews } from './utils/spacedReview';
+import type { PlayerRef } from './utils/storage';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
 // Cada pestaña se descarga al abrirla: la portada no necesita su código.
@@ -73,6 +80,15 @@ const RepertoireCrossView = lazy(() =>
 const PreMatchQuiz = lazy(() =>
   import('./components/PreMatchQuiz').then((m) => ({ default: m.PreMatchQuiz }))
 );
+const PrepView = lazy(() =>
+  import('./components/PrepView').then((m) => ({ default: m.PrepView }))
+);
+const RivalSheet = lazy(() =>
+  import('./components/RivalSheet').then((m) => ({ default: m.RivalSheet }))
+);
+const TournamentView = lazy(() =>
+  import('./components/TournamentView').then((m) => ({ default: m.TournamentView }))
+);
 
 type ActiveTab =
   | 'overview'
@@ -82,7 +98,10 @@ type ActiveTab =
   | 'endgames'
   | 'studio'
   | 'twin'
-  | 'games';
+  | 'games'
+  | 'prep'
+  | 'sheet'
+  | 'tournament';
 
 interface QuickPlayer {
   username: string;
@@ -109,7 +128,12 @@ const NAV_GROUPS: Array<{
       { id: 'studio', label: 'Tablero', Icon: Swords },
       { id: 'quiz', label: 'Quiz', Icon: CircleHelp },
       { id: 'twin', label: 'Gemelo', Icon: Bot },
+      { id: 'prep', label: 'Preparación', Icon: NotebookPen },
     ],
+  },
+  {
+    title: 'Torneo',
+    items: [{ id: 'tournament', label: 'Rivales', Icon: Medal }],
   },
 ];
 
@@ -222,6 +246,11 @@ export default function App() {
   const [parsedMap, setParsedMap] = useState<Map<string, ParsedGameData>>(new Map());
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
+  // Pestaña que se abrirá al terminar el análisis en curso.
+  const nextTabRef = useRef<ActiveTab>('overview');
+  const [sheetBackTab, setSheetBackTab] = useState<ActiveTab>('overview');
+  const [homeView, setHomeView] = useState<'search' | 'tournament'>('search');
+  const prepHandle = useRivalPrep(scoutData?.profile ?? null);
   const [selectedGame, setSelectedGame] = useState<NormalizedGame | null>(null);
   const [gamesOpponentFilter, setGamesOpponentFilter] = useState<string>('');
   const [studioInitGamePly, setStudioInitGamePly] = useState<number>(0);
@@ -429,7 +458,8 @@ export default function App() {
       fetchedAt: Date.now(),
       sourceGameCount: orderedGames.length,
     });
-    setActiveTab('overview');
+    setActiveTab(nextTabRef.current);
+    setHomeView('search');
     setSelectedGame(null);
     setGamesOpponentFilter('');
     setStudioInitPath(undefined);
@@ -472,6 +502,7 @@ export default function App() {
 
     const runId = Date.now();
     activeRunIdRef.current = runId;
+    nextTabRef.current = 'overview';
     partialGamesRef.current = [];
     partialProfileRef.current = null;
     partialParsedMapRef.current = new Map();
@@ -756,6 +787,7 @@ export default function App() {
     activeRunIdRef.current = 0;
     window.history.replaceState(null, '', window.location.pathname);
     setNotice(null);
+    setHomeView('search');
     setShowSearch(false);
     setLoading(false);
     setProgress(null);
@@ -863,6 +895,21 @@ export default function App() {
     return computePsychologicalMetrics(scoutData.games, parsedMap);
   }, [scoutData, parsedMap]);
 
+  const repertoire = useMemo(
+    () => digestRepertoire(whiteTree, blackTree),
+    [whiteTree, blackTree]
+  );
+
+  const preMatchPlan = useMemo(() => {
+    if (!scoutData || !psychMetrics) return [];
+    return buildPreMatchPlan(
+      scoutData.profile,
+      psychMetrics,
+      openingsSummary.weaknesses,
+      openingsSummary.strengths
+    );
+  }, [scoutData, psychMetrics, openingsSummary]);
+
   const gambitsByRole = useMemo(() => {
     if (!scoutData?.games) {
       return {
@@ -875,10 +922,10 @@ export default function App() {
     return detectGambitsAndTraps(scoutData.games, parsedMap);
   }, [scoutData, parsedMap]);
 
-  const handleExploreOpening = (opening: OpeningSummary) => {
+  const openLineInStudio = (sans: string[], rivalColor: 'white' | 'black') => {
     const chess = new Chess();
     const path: Array<{ san: string; fen: string; from: string; to: string }> = [];
-    for (const san of opening.sampleMoves) {
+    for (const san of sans) {
       try {
         const res = chess.move(san);
         if (!res) break;
@@ -888,11 +935,14 @@ export default function App() {
       }
     }
     setSelectedGame(null);
-    setStudioInitColor(opening.color);
+    setStudioInitColor(rivalColor);
     setStudioInitPath(path);
     setActiveTab('studio');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  const handleExploreOpening = (opening: OpeningSummary) =>
+    openLineInStudio(opening.sampleMoves, opening.color);
 
   const handleWatchGame = (game: NormalizedGame) => {
     setStudioInitGamePly(0);
@@ -928,6 +978,18 @@ export default function App() {
     setPlatform(item.platform);
     setUsername(item.username);
     runScout(item.username, item.platform, timeClass, limit);
+  };
+
+  const scoutPlayer = (player: PlayerRef) => {
+    setHomeView('search');
+    handleSelectPlayer(player);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openSheet = (from: ActiveTab) => {
+    setSheetBackTab(from);
+    setActiveTab('sheet');
+    window.scrollTo({ top: 0 });
   };
 
   const renderRecentDropdown = () => {
@@ -1204,12 +1266,79 @@ export default function App() {
     );
   };
 
+  const renderDueReviews = () => {
+    const reviews = listDueReviews(Date.now());
+    if (reviews.length === 0) return null;
+    return (
+      <div className="flex flex-wrap items-center gap-2 text-sm text-white/85">
+        <span className="mr-1">Para repasar hoy:</span>
+        {reviews.slice(0, 5).map((review) => (
+          <button
+            key={`${review.platform}-${review.username}`}
+            type="button"
+            onClick={() => {
+              handleSelectPlayer(review);
+              nextTabRef.current = 'quiz';
+            }}
+            className="px-3 py-1.5 font-semibold text-[#17281f] bg-brass hover:bg-white rounded-lg transition-colors"
+          >
+            {review.username} ({review.due})
+          </button>
+        ))}
+      </div>
+    );
+  };
+
+  if (!hasDossier && homeView === 'tournament') {
+    return (
+      <div className="min-h-screen">
+        <header className="bg-table text-white">
+          <div className="w-full max-w-[1240px] mx-auto px-4 sm:px-8 py-4 flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => setHomeView('search')}
+              title="Volver al inicio"
+              className="text-2xl font-display font-bold"
+            >
+              JaqueScout
+            </button>
+            <ThemeToggle />
+          </div>
+        </header>
+        <main className="w-full max-w-[1240px] mx-auto px-3 sm:px-8 py-4 sm:py-8">
+          <ErrorBoundary>
+            <Suspense
+              fallback={
+                <div role="status" className="py-16 text-center text-sm text-muted">
+                  Cargando torneo...
+                </div>
+              }
+            >
+              <TournamentView onScout={scoutPlayer} />
+            </Suspense>
+          </ErrorBoundary>
+        </main>
+      </div>
+    );
+  }
+
   if (!hasDossier) {
     return (
       <div className="min-h-screen bg-table text-white flex flex-col">
         <header className="w-full max-w-[1240px] mx-auto px-4 sm:px-8 pt-6 flex items-center justify-between gap-3">
           <span className="text-2xl font-display font-bold">JaqueScout</span>
-          <ThemeToggle />
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => setHomeView('tournament')}
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-white/12 hover:bg-white/25 rounded-xl transition-colors disabled:opacity-50"
+            >
+              <Medal className="w-4 h-4" />
+              Modo torneo
+            </button>
+            <ThemeToggle />
+          </div>
         </header>
 
         <main className="flex-1 w-full max-w-[1240px] mx-auto px-4 sm:px-8 py-8 sm:py-12 grid grid-cols-1 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] gap-10 lg:gap-16 items-center">
@@ -1224,6 +1353,7 @@ export default function App() {
             </div>
             {renderSearchForm()}
             {renderProgressBanner()}
+            {!loading && renderDueReviews()}
             {!loading && renderPlayerChips()}
           </div>
 
@@ -1277,8 +1407,8 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
-      <aside className="bg-table text-white lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto px-4 lg:px-5 py-3 lg:py-6 flex flex-col gap-3 lg:gap-7">
+    <div className="min-h-screen lg:grid lg:grid-cols-[248px_minmax(0,1fr)] print:block">
+      <aside className="print:hidden bg-table text-white lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto px-4 lg:px-5 py-3 lg:py-6 flex flex-col gap-3 lg:gap-7">
         <div className="flex lg:flex-col items-center lg:items-stretch justify-between gap-3">
           <button
             type="button"
@@ -1326,7 +1456,7 @@ export default function App() {
         </nav>
       </aside>
 
-      <main className="min-w-0 w-full max-w-[1240px] mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8">
+      <main className="min-w-0 w-full max-w-[1240px] mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 print:p-0">
         {showSearch && <div className="mb-6">{renderSearchForm()}</div>}
 
         {/* Live streaming progress when refreshing inside an existing dossier */}
@@ -1373,6 +1503,8 @@ export default function App() {
                 timeReport={timeReport}
                 timeAnalyzing={timeAnalyzing}
                 analyzedCount={scoutData.games.length}
+                prepHandle={prepHandle}
+                onOpenSheet={() => openSheet('overview')}
                 onExploreOpening={handleExploreOpening}
                 onWatchGame={handleWatchGame}
                 onScoutOpponent={(oppUsername, oppPlatform) => {
@@ -1472,6 +1604,7 @@ export default function App() {
                 initialRepertoireColor={studioInitColor}
                 initialPath={studioInitPath}
                 initialGamePly={studioInitGamePly}
+                prepHandle={prepHandle}
                 onClearSelectedGame={() => {
                   setSelectedGame(null);
                   setStudioInitGamePly(0);
@@ -1494,6 +1627,35 @@ export default function App() {
                 }}
               />
             )}
+
+            {activeTab === 'prep' && (
+              <PrepView
+                rivalName={scoutData.profile.username}
+                plan={preMatchPlan}
+                prepHandle={prepHandle}
+                onOpenLine={(line) => openLineInStudio(line.moves, line.rivalColor)}
+                onOpenStudio={() => goToTab('studio')}
+                onOpenPlan={() => goToTab('overview')}
+                onOpenSheet={() => openSheet('prep')}
+              />
+            )}
+
+            {activeTab === 'sheet' && (
+              <RivalSheet
+                profile={scoutData.profile}
+                gamesCount={scoutData.games.length}
+                metrics={psychMetrics}
+                weaknesses={openingsSummary.weaknesses}
+                strengths={openingsSummary.strengths}
+                gambits={gambitsByRole}
+                repertoire={repertoire}
+                plan={preMatchPlan}
+                prep={prepHandle.prep}
+                onBack={() => goToTab(sheetBackTab)}
+              />
+            )}
+
+            {activeTab === 'tournament' && <TournamentView onScout={scoutPlayer} />}
 
             {activeTab === 'games' && (
               <GamesTable
